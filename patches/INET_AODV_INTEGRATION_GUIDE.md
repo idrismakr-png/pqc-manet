@@ -5,6 +5,7 @@ The repository contains a complete **reconstructed source overlay** for the diss
 ## Files in the overlay
 
 - AodvControlPackets.msg: adds the four documented fields to the base AODV control packet: signature[], publicKey[], signTimeUs, and verifyTimeUs.
+- AodvControlPacketsSerializer.cc/.h: extends INET's custom packet serializer so signature and public-key arrays are actually encoded and restored on the wire. The signature and public-key lengths are carried as two 32-bit framing values. This adds 8 bytes of framing in addition to the signature and public-key bytes; signTimeUs and verifyTimeUs remain local instrumentation fields and are not transmitted.
 - Aodv.ned: exposes cryptoAlgorithm and pqcEnabled parameters. Supported config names are ECDSA, Dilithium2 (ML-DSA-44), and Dilithium3 (ML-DSA-65).
 - ISignatureScheme.h, ECDSAScheme.*, DilithiumScheme.*: wrapper interface and ECDSA-secp256k1 / liboqs ML-DSA implementations.
 - Aodv.h and Aodv.cc: initialise a node-local key pair; serialize and sign outgoing RREQ/RREP/RERR; carry the signature and public key; verify incoming RREQ and RREP; collect routing and cryptographic counters; estimate crypto energy using the 100 mW CPU assumption.
@@ -22,7 +23,7 @@ The canonical byte serialization follows the final dissertation's packet-field t
 
 The RREQ/RREP receive handlers verify signatures and discard invalid messages. Outgoing RERR messages are signed, but incoming RERR verification is not enabled; this preserves the limitation stated in the dissertation. RREP-ACK messages are not signed. A packet already bearing a signature is not re-signed when forwarded. The byte length of the attached signature and public key is added to the control packet's chunk length.
 
-The public key is transported with each signed packet, but the receiver has no certificate/PKI trust anchor in this research scope. Signature verification proves consistency with the supplied public key, not a certified real-world sender identity.
+The public key is transported with each signed packet, but the receiver has no certificate/PKI trust anchor in this research scope. The RREP lifetime is encoded in milliseconds in the canonical signed payload, matching INET's on-wire AODV format. The serializer rejects incomplete, overlong or trailing PQC extension data. Signature verification proves consistency with the supplied public key, not a certified real-world sender identity.
 
 ## Build
 
