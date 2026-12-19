@@ -53,8 +53,12 @@ OPENSSL_LIBDIR="$OPENSSL_ROOT_DIR/lib"
 
 # Feed custom headers/libraries into INET's opp_makemake invocation.
 export EXTRA_MAKEMAKE_OPTIONS="-I$OQS_ROOT/include -I$OPENSSL_ROOT_DIR/include -L$OQS_LIBDIR -loqs -L$OPENSSL_LIBDIR -lcrypto -Wl,-rpath,$OQS_LIBDIR -Wl,-rpath,$OPENSSL_LIBDIR"
+# OMNeT++'s setenv references optional shell variables (e.g. IN_NIX_SHELL).
+# Temporarily disable nounset while sourcing the upstream environment.
+set +u
 # shellcheck disable=SC1090
 source "$OMNETPP_ROOT/setenv" -q
+set -u
 # INET's setenv refuses to run before bin/inet exists, so do not source it
 # until after the first successful build.
 cd "$INET_ROOT"
