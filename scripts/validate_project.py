@@ -1,16 +1,52 @@
 #!/usr/bin/env python3
-"""Lightweight integrity checks for the reconstructed configuration matrix."""
+"""Verify manuscript-aligned scenario counts and core experimental parameters."""
 from pathlib import Path
 import re
-root=Path(__file__).resolve().parents[1]
-def configs(file): return re.findall(r'^\[Config\s+([^\]]+)\]',(root/file).read_text(),re.M)
-main=configs('simulations/scenarios.ini')
-hb=configs('simulations/high_bandwidth_50mbps.ini')
-un=configs('simulations/unsigned_aodv.ini')
-assert len(main)==39, f'Expected 39 authenticated configs, found {len(main)}'
-assert len(hb)==4, f'Expected 4 high bandwidth configs, found {len(hb)}'
-assert len([x for x in un if x.startswith('Unsigned_')])==11, 'Unsigned baseline must have 11 add-on configs'
-assert 'network = inet.examples.aodv.AODVNetwork' in (root/'simulations/scenarios.ini').read_text()
-assert 'sim-time-limit = 300s' in (root/'simulations/scenarios.ini').read_text()
-print('PASS: 39 authenticated configs, 4 high-bandwidth configs, 11 unsigned configs.')
-print('NOTE: Unsigned Scenario C traffic endpoints are provisional and explicitly flagged.')
+
+ROOT = Path(__file__).resolve().parents[1]
+def read(path): return (ROOT / path).read_text()
+def configs(path): return re.findall(r'^\\[Config\\s+([^\\]]+)\\]', read(path), re.M)
+
+main = configs("simulations/scenarios.ini")
+unsigned = configs("simulations/unsigned_aodv.ini")
+highbw = configs("simulations/high_bandwidth_50mbps.ini")
+
+expected_unsigned = (
+    [f"Unsigned_ScenarioA_{n}" for n in (25, 50, 75, 100)] +
+    [f"Unsigned_ScenarioB_{v:02d}" for v in (0, 5, 15, 20)] +
+    [f"Unsigned_ScenarioC_{v:02d}" for v in (1, 2, 8)]
+)
+assert len(main) == 39, f"Expected 39 authenticated configurations, found {len(main)}"
+assert len(set(main)) == 39, "Authenticated configuration names are not unique"
+assert unsigned == expected_unsigned, (
+    "Unsigned baseline does not match final Appendix D.2 conditions. "
+    f"Expected {expected_unsigned}; found {unsigned}"
+)
+assert len(highbw) == 4, f"Expected 4 high-bandwidth configurations, found {len(highbw)}"
+assert highbw == ["HighBW50_ECDSA", "HighBW50_MLDSA44", "HighBW50_MLDSA65", "HighBW50_Unsigned"]
+
+main_ini = read("simulations/scenarios.ini")
+unsigned_ini = read("simulations/unsigned_aodv.ini")
+high_ini = read("simulations/high_bandwidth_50mbps.ini")
+for label, body in [("authenticated", main_ini), ("unsigned", unsigned_ini), ("high-bandwidth", high_ini)]:
+    assert "network = inet.examples.aodv.AODVNetwork" in body, f"{label}: network NED path mismatch"
+    assert "sim-time-limit = 300s" in body, f"{label}: simulation duration must be 300s"
+    assert "**.energyStorage.nominalCapacity = 100 J" in body, f"{label}: 100 J budget missing"
+    assert "**.energyManagement.nodeShutdownCapacity = 0J" in body, f"{label}: zero shutdown threshold missing"
+
+assert "repeat = 10" in main_ini and "repeat = 10" in unsigned_ini
+assert "repeat = 3" in high_ini
+assert "**.wlan[*].bitrate = 2Mbps" in main_ini and "**.wlan[*].bitrate = 2Mbps" in unsigned_ini
+assert "**.wlan[*].bitrate = 50Mbps" in high_ini
+assert "pqcEnabled = false" in unsigned_ini
+assert not re.search(r"\\*\\*\\.pqcEnabled\\s*=\\s*true", unsigned_ini), "Unsigned baseline enables signatures"
+assert "**.cryptoAlgorithm = \"Dilithium2\"" in main_ini
+assert "**.cryptoAlgorithm = \"Dilithium3\"" in main_ini
+assert "UdpBasicApp" in high_ini and "UdpSink" in high_ini
+
+print("PASS: authenticated AODV = 39 configs x 10 reps = 390 runs")
+print("PASS: unsigned AODV = 11 Appendix D.2 conditions x 10 reps = 110 runs")
+print("PASS: 50 Mbps experiment = 4 configs x 3 reps = 12 runs")
+print("PASS: 300 s duration, 100 J initial budget, 0 J shutdown, 2/50 Mbps channels")
+print("NOTE: Table 3.10 workload arithmetic and Appendix D.2 condition rows differ;")
+print("      configuration set follows the 11 conditions actually tabulated in Appendix D.2.")
