@@ -1,6 +1,6 @@
 # PQC-MANET experimental project — reconstructed from the December 2026 dissertation
 
-This repository contains a reproducible reconstruction of the dissertation experiment: a version-pinned INET 4.6.0 AODV source overlay, the ECDSA and ML-DSA wrappers, all three experiment configuration sets, per-repetition result extraction, statistical analysis, figures and the Appendix E verification programs.
+This repository contains a reproducible reconstruction of the dissertation experiment: a version-pinned INET 4.6.0 AODV source overlay, the ECDSA and ML-DSA wrappers, an extended AODV control-packet wire serializer, all three experiment configuration sets, per-repetition result extraction, statistical analysis, figures and the Appendix E verification programs.
 
 This is a reconstruction of the lost WSL working tree, not a recovered byte-for-byte copy of the previous filesystem. No raw simulation output is represented as newly generated until the campaign has actually run.
 
@@ -76,7 +76,7 @@ The full runner produces:
 - results/analysis/figures/ — regenerated principal figures.
 - results/high_bandwidth_50mbps/analysis/ — 12 per-repetition rows and the supplementary four-algorithm summary.
 
-For the 50 Mbps case, PDR and payload throughput are explicitly extracted from the UDP BasicApp/UdpSink flow; RTT remains a PingApp measure. This dataset is labelled separately so its UDP metrics are not confused with the main 56-byte PingApp measurements.
+For the 50 Mbps case, PDR and payload throughput are explicitly extracted from the UDP BasicApp/UdpSink flow; UDP throughput is normalised over its active 290-second interval (5–295 s), and RTT remains a PingApp measure. Routing overhead is normalised by delivered UDP packets. This dataset is labelled separately so its UDP metrics are not confused with the main 56-byte PingApp measurements.
 
 ## What is reconstructed versus recovered
 
