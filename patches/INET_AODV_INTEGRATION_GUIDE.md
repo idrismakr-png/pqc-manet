@@ -5,7 +5,7 @@ The repository contains a complete **reconstructed source overlay** for the diss
 ## Files in the overlay
 
 - AodvControlPackets.msg: adds the four documented fields to the base AODV control packet: signature[], publicKey[], signTimeUs, and verifyTimeUs.
-- AodvControlPacketsSerializer.cc/.h: extends INET's custom packet serializer so signature and public-key arrays are actually encoded and restored on the wire. The signature and public-key lengths are carried as two 32-bit framing values. This adds 8 bytes of framing in addition to the signature and public-key bytes; signTimeUs and verifyTimeUs remain local instrumentation fields and are not transmitted.
+- AodvControlPacketsSerializer.cc/.h: extends INET's custom packet serializer so signature and public-key arrays are actually encoded and restored on the wire. It appends only the signature and public-key bytes, matching Algorithm 3.1's chunk-length accounting. The receiver infers the split from ML-DSA-44 (2420-byte signature / 1312-byte key), ML-DSA-65 (3309 / 1952), or ECDSA secp256k1 (68–72-byte DER signature / 65-byte uncompressed key) encodings. signTimeUs and verifyTimeUs remain local instrumentation fields and are not transmitted.
 - Aodv.ned: exposes cryptoAlgorithm and pqcEnabled parameters. Supported config names are ECDSA, Dilithium2 (ML-DSA-44), and Dilithium3 (ML-DSA-65).
 - ISignatureScheme.h, ECDSAScheme.*, DilithiumScheme.*: wrapper interface and ECDSA-secp256k1 / liboqs ML-DSA implementations.
 - Aodv.h and Aodv.cc: initialise a node-local key pair; serialize and sign outgoing RREQ/RREP/RERR; carry the signature and public key; verify incoming RREQ and RREP; collect routing and cryptographic counters; estimate crypto energy using the 100 mW CPU assumption.
