@@ -33,6 +33,19 @@ for label, body in [("authenticated", main_ini), ("unsigned", unsigned_ini), ("h
     assert "sim-time-limit = 300s" in body, f"{label}: simulation duration must be 300s"
     assert "**.energyStorage.nominalCapacity = 100 J" in body, f"{label}: 100 J budget missing"
     assert "**.energyManagement.nodeShutdownCapacity = 0J" in body, f"{label}: zero shutdown threshold missing"
+    assert '**.wlan[*].radio.energyConsumer.typename = "StateBasedEpEnergyConsumer"' in body, f"{label}: radio-state energy consumer missing"
+    for parameter, value in {
+        "offPowerConsumption":"0mW",
+        "sleepPowerConsumption":"1mW",
+        "switchingPowerConsumption":"1mW",
+        "receiverIdlePowerConsumption":"2mW",
+        "receiverBusyPowerConsumption":"5mW",
+        "receiverReceivingPowerConsumption":"10mW",
+        "transmitterIdlePowerConsumption":"2mW",
+        "transmitterTransmittingPowerConsumption":"100mW",
+    }.items():
+        assert f"**.wlan[*].radio.energyConsumer.{parameter} = {value}" in body, f"{label}: incorrect/missing {parameter}"
+    assert "**.energyConsumer.typename" not in body, f"{label}: node-level energy consumer is misconfigured"
 
 assert "repeat = 10" in main_ini and "repeat = 10" in unsigned_ini
 assert "repeat = 3" in high_ini
@@ -47,6 +60,7 @@ assert "UdpBasicApp" in high_ini and "UdpSink" in high_ini
 print("PASS: authenticated AODV = 39 configs x 10 reps = 390 runs")
 print("PASS: unsigned AODV = 11 Appendix D.2 conditions x 10 reps = 110 runs")
 print("PASS: 50 Mbps experiment = 4 configs x 3 reps = 12 runs")
-print("PASS: 300 s duration, 100 J initial budget, 0 J shutdown, 2/50 Mbps channels")
+print("PASS: 300 s duration, 100 J initial budget, 0 J shutdown, Table 4.5 radio-state power draws")
+print("PASS: 2 Mbps and 50 Mbps channels; radio consumer attached to WLAN radio")
 print("NOTE: Table 3.10 workload arithmetic and Appendix D.2 condition rows differ;")
 print("      configuration set follows the 11 conditions actually tabulated in Appendix D.2.")
