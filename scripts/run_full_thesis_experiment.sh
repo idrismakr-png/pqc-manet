@@ -45,6 +45,10 @@ echo "== Appendix C.2/C.3 aggregation and paired tests =="
 "$PY" "$ROOT/scripts/aggregate_unsigned.py" \
   --input "$ROOT/results/analysis/unsigned_per_repetition.csv" \
   --output-dir "$ROOT/results/analysis"
+"$PY" "$ROOT/scripts/compare_signed_unsigned.py" \
+  --signed "$ROOT/results/analysis/per_configuration_summary.csv" \
+  --unsigned "$ROOT/results/analysis/unsigned_configuration_summary.csv" \
+  --output "$ROOT/results/analysis/signed_vs_unsigned_comparison.csv"
 
 echo "== Appendix C.4 crypto-energy reconciliation =="
 "$PY" "$ROOT/scripts/analyze_crypto_energy.py" \
