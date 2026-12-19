@@ -41,26 +41,26 @@ The installer builds the pinned dependencies, checks the published archive SHA-2
 Check the environment and validate the matrix:
 
     source scripts/activate_lab.sh
-    scripts/check_environment.sh
+    bash scripts/check_environment.sh
     python3 scripts/validate_project.py
 
 ## Smoke test before the full campaign
 
-    scripts/run_aodv_smoke.sh
+    bash scripts/run_aodv_smoke.sh
 
 The smoke run checks the ECDSA, ML-DSA-44 and ML-DSA-65 wrappers; runs the 24-case genuine-verifier test and the synthetic negative control; and executes representative signed, unsigned and 50 Mbps AODV configurations.
 
 ## Reproduce the full thesis experiment
 
-    scripts/run_full_thesis_experiment.sh
+    bash scripts/run_full_thesis_experiment.sh
 
 The runner executes the 390 authenticated, 110 unsigned and 12 high-bandwidth network runs, resumes only repetitions with a non-empty scalar file and a normally completed log, validates all 512 outputs, and then regenerates the data tables and figures. Each repetition is kept in its own .sca file and corresponding .log.
 
 For a single subset, the individual runners accept an optional configuration and repetition, for example:
 
-    scripts/run_main_authenticated.sh ScenarioA_50_Dilithium2 1
-    scripts/run_unsigned_aodv.sh Unsigned_ScenarioB_15 1
-    scripts/run_high_bandwidth_50mbps.sh HighBW50_MLDSA44 2
+    bash scripts/run_main_authenticated.sh ScenarioA_50_Dilithium2 1
+    bash scripts/run_unsigned_aodv.sh Unsigned_ScenarioB_15 1
+    bash scripts/run_high_bandwidth_50mbps.sh HighBW50_MLDSA44 2
 
 ## Analysis outputs
 
