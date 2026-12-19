@@ -58,7 +58,7 @@ def parse(path: Path):
       "udp_throughput_kbps":udp_bytes*8/UDP_ACTIVE_DURATION/1000 if not math.isnan(udp_bytes) else math.nan,
       "avg_energy_consumed_j_per_node":energy,"energy_nodes_sampled":len(residual),
       "routing_rreq_sent":rq,"routing_rrep_sent":rp,"routing_rerr_sent":re_,
-      "routing_overhead_ratio_per_ping":(rq+rp+re_)/ping_rx if ping_rx and not math.isnan(ping_rx) else math.nan,
+      "routing_overhead_ratio_per_delivered_udp_packet":(rq+rp+re_)/udp_rx if udp_rx and not math.isnan(udp_rx) else math.nan,
       "pqc_sign_count":sc,"pqc_verify_count":vc,"pqc_verify_failures":vf,
       "pqc_total_sign_time_us":st,"pqc_total_verify_time_us":vt,
       "pqc_avg_sign_us":st/sc if sc else math.nan,
