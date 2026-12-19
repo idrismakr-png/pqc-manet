@@ -833,11 +833,6 @@ void appendU32(std::vector<uint8_t>& out, uint32_t value)
     out.push_back(static_cast<uint8_t>((value >> 8) & 0xff));
     out.push_back(static_cast<uint8_t>(value & 0xff));
 }
-void appendU64(std::vector<uint8_t>& out, uint64_t value)
-{
-    for (int shift = 56; shift >= 0; shift -= 8)
-        out.push_back(static_cast<uint8_t>((value >> shift) & 0xff));
-}
 void appendString(std::vector<uint8_t>& out, const std::string& value)
 {
     if (value.size() > UINT32_MAX)
@@ -869,12 +864,8 @@ std::vector<uint8_t> Aodv::serializeAodvMessage(const Ptr<AodvControlPacket>& pk
         appendAddress(payload, rrep->getDestAddr());
         appendU32(payload, rrep->getDestSeqNum());
         appendAddress(payload, rrep->getOriginatorAddr());
-        const double lifetimeSeconds = rrep->getLifeTime().dbl();
-        static_assert(sizeof(lifetimeSeconds) == sizeof(uint64_t),
-                      "AODV lifetime serialization expects 64-bit double");
-        uint64_t lifetimeBits = 0;
-        std::memcpy(&lifetimeBits, &lifetimeSeconds, sizeof(lifetimeBits));
-        appendU64(payload, lifetimeBits);
+        // Match INET's on-wire AODV RREP lifetime encoding (uint32 ms).
+        appendU32(payload, rrep->getLifeTime().inUnit(SIMTIME_MS));
     }
     else if (auto rerr = dynamicPtrCast<const Rerr>(pkt)) {
         const auto count = rerr->getUnreachableNodesArraySize();
