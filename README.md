@@ -1,84 +1,87 @@
-# PQC-MANET experimental project — reconstructed from latest dissertation
+# PQC-MANET experimental project — reconstructed from the December 2026 dissertation
 
-This package rebuilds the research experiment files around the latest uploaded MPhil dissertation. It is a reconstructed source overlay and run/analysis toolkit; it is **not** a recovered copy of the old WSL filesystem or a complete INET source checkout.
+This repository contains a reproducible reconstruction of the dissertation experiment: a version-pinned INET 4.6.0 AODV source overlay, the ECDSA and ML-DSA wrappers, all three experiment configuration sets, per-repetition result extraction, statistical analysis, figures and the Appendix E verification programs.
 
-## Experiments included
+This is a reconstruction of the lost WSL working tree, not a recovered byte-for-byte copy of the previous filesystem. No raw simulation output is represented as newly generated until the campaign has actually run.
 
-| Dataset | Configurations | Repetitions | Runs | Output area |
-|---|---:|---:|---:|---|
-| Main authenticated AODV (2 Mbps) | 39 | 10 | 390 | `results/main_authenticated/raw/` |
-| Unsigned AODV baseline | 11 | 10 | 110 | `results/unsigned_aodv/raw/` |
-| Supplementary high-bandwidth (50 Mbps) | 4 | 3 | 12 | `results/high_bandwidth_50mbps/raw/` |
-| ML-DSA-44 integrity suite | 24 cases | standalone | — | `docs/appendix_E1_test_experiment_a.cpp` |
-| Synthetic negative control | 24 cases | standalone | — | `docs/appendix_E2_test_synthetic_control.cpp` |
+## Full workload
 
-The high-bandwidth experiment stays separate from the main 390-run analysis.
+| Experiment | Conditions/configurations | Repetitions | Total runs |
+|---|---:|---:|---:|
+| Main authenticated AODV (2 Mbps) | 39 algorithm/configuration combinations | 10 | 390 |
+| Unsigned AODV baseline | 11 distinct physical conditions | 10 | 110 |
+| Supplementary multi-traffic AODV (50 Mbps) | 4 configurations | 3 | 12 |
+| Appendix E verification | 24 ML-DSA-44 cases + 24 synthetic-control cases | standalone | — |
 
-## Target software
+The total network-simulation campaign is **512 runs**. The 50 Mbps campaign remains a separate dataset and is not pooled with the 390-run statistical analysis.
+
+The unsigned 11-condition matrix follows the conditions tabulated in the dissertation's Appendix D.2: four density levels, four non-reference mobility levels (0, 5, 15 and 20 m/s), and three traffic levels (1, 2 and 8 packets/s). Table 3.10's printed scenario counts differ from that 11-row result table; see docs/RECONSTRUCTION_NOTES.md.
+
+## Pinned software
 
 - OMNeT++ 6.3.0
 - INET Framework 4.6.0
-- liboqs (documented environment: 0.11.0)
-- OpenSSL (documented environment: 3.0.13)
-- C++ compiler compatible with the selected OMNeT++ toolchain
+- liboqs 0.11.0
+- OpenSSL 3.0.13
+- Ubuntu 24.04 LTS (host environment selected for this reconstruction)
 
-This archive does not bundle OMNeT++ or INET. Place an INET 4.6.0 checkout in `./inet` or set `INET_ROOT`, and make sure the AODV network example is built with the additional wrapper and packet modifications described in `patches/INET_AODV_INTEGRATION_GUIDE.md`.
+## Build the laboratory
 
-## Quick validation
+On a clean Ubuntu 24.04 WSL2 distribution, or in a GitHub Codespace created from .devcontainer/devcontainer.json:
 
-```bash
-python3 scripts/validate_project.py
-python3 -m pip install -r requirements-analysis.txt
-python3 -m py_compile scripts/*.py
-```
+    bash scripts/provision_ubuntu_24_04.sh
 
-## Run experiments
+The installer builds the pinned dependencies, checks the published archive SHA-256 values, clones INET v4.6.0, applies patches/inet_overlay/, and compiles the research-modified INET target. Defaults are:
 
-Set `OMNETPP_ROOT` to the OMNeT++ 6.3.0 installation (default `$HOME/omnetpp-6.3.0`) and `INET_ROOT` to the INET 4.6.0 project directory (default `./inet`). The INET AODV executable must already be built.
+- OMNeT++: $HOME/omnetpp-6.3.0
+- INET: $HOME/inet-4.6.0
+- OpenSSL: $HOME/.local/openssl-3.0.13
+- liboqs: $HOME/.local/liboqs-0.11.0
 
-```bash
-# Run all 390 authenticated repetitions
-bash scripts/run_main_authenticated.sh
+Check the environment and validate the matrix:
 
-# Run one configuration / repetition for a quick smoke test
-bash scripts/run_main_authenticated.sh ScenarioA_50_ECDSA 1
+    source scripts/activate_lab.sh
+    scripts/check_environment.sh
+    python3 scripts/validate_project.py
 
-# Run the 110-run unsigned baseline (check the provisional traffic levels first)
-bash scripts/run_unsigned_aodv.sh
+## Smoke test before the full campaign
 
-# Run the separate 12-run 50 Mbps experiment
-bash scripts/run_high_bandwidth_50mbps.sh
-```
+    scripts/run_aodv_smoke.sh
 
-Each repetition is written to a separate `.sca` file. Existing non-empty `.sca` outputs are skipped so interrupted batches can be resumed. Simulation logs are saved beside the scalar file.
+The smoke run checks the ECDSA, ML-DSA-44 and ML-DSA-65 wrappers; runs the 24-case genuine-verifier test and the synthetic negative control; and executes representative signed, unsigned and 50 Mbps AODV configurations.
 
-## Analyse
+## Reproduce the full thesis experiment
 
-```bash
-python3 scripts/extract_simulation_metrics.py \
-  --input results/main_authenticated/raw \
-  --output results/analysis/main_per_repetition.csv
+    scripts/run_full_thesis_experiment.sh
 
-python3 scripts/aggregate_main.py \
-  --input results/analysis/main_per_repetition.csv \
-  --output-dir results/analysis
+The runner executes the 390 authenticated, 110 unsigned and 12 high-bandwidth network runs, resumes only repetitions with a non-empty scalar file and a normally completed log, validates all 512 outputs, and then regenerates the data tables and figures. Each repetition is kept in its own .sca file and corresponding .log.
 
-python3 scripts/analyze_high_bandwidth.py
-```
+For a single subset, the individual runners accept an optional configuration and repetition, for example:
 
-The parser reports missing metrics as NaN/blank instead of assuming zero. Throughput uses the dissertation's PingApp 56-byte payload and 300-second simulation duration. It is therefore the PingApp-derived throughput measure, not the combined Ping+UDP throughput reported for the supplementary multi-traffic experiment. The published high-bandwidth aggregate results are kept separately under `reference_results/`.
+    scripts/run_main_authenticated.sh ScenarioA_50_Dilithium2 1
+    scripts/run_unsigned_aodv.sh Unsigned_ScenarioB_15 1
+    scripts/run_high_bandwidth_50mbps.sh HighBW50_MLDSA44 2
 
-## C++ wrapper files
+## Analysis outputs
 
-`src/` contains the common interface, liboqs ML-DSA wrapper (44 and 65), and OpenSSL ECDSA-secp256k1 wrapper. These files are a source reconstruction from Appendix A declarations and the archived WSL terminal output. They need to be integrated into the INET AODV build target as described in `patches/INET_AODV_INTEGRATION_GUIDE.md`.
+The full runner produces:
 
-## Reconstruction limitations
+- results/analysis/main_per_repetition.csv — the 390-row signed dataset.
+- results/analysis/per_configuration_summary.csv — 39 configuration means, sample SDs and 95% CIs.
+- results/analysis/overall_algorithm_summary.csv — the three algorithm summaries across 13 matched configurations.
+- results/analysis/paired_t_tests.csv — the three paired algorithm comparisons (n = 13).
+- results/analysis/unsigned_per_repetition.csv and unsigned_configuration_summary.csv — the separate 110-run unsigned baseline.
+- results/analysis/signed_vs_unsigned_comparison.csv — matched signed/unsigned comparisons; shared reference conditions map back to the single unsigned 50-node row.
+- results/analysis/crypto_energy_by_repetition.csv — Appendix C.4 energy reconciliation using 100 mW CPU power.
+- results/analysis/figures/ — regenerated principal figures.
+- results/high_bandwidth_50mbps/analysis/ — 12 per-repetition rows and the supplementary four-algorithm summary.
 
-Read `docs/RECONSTRUCTION_NOTES.md` before running the unsigned baseline or claiming an exact reproduction. The final dissertation does not contain a full copy of the modified INET source tree. In particular, the exact two traffic conditions for the unsigned 11-condition design are not unambiguously stated; the two traffic entries in `unsigned_aodv.ini` are explicitly provisional. No result data have been invented or included.
+For the 50 Mbps case, PDR and payload throughput are explicitly extracted from the UDP BasicApp/UdpSink flow; RTT remains a PingApp measure. This dataset is labelled separately so its UDP metrics are not confused with the main 56-byte PingApp measurements.
 
+## What is reconstructed versus recovered
 
-## Laboratory environment
+The dissertation publishes excerpts rather than a complete modified INET source tree. The INET overlay here is reconstructed against the official v4.6.0 source and implements the manuscript's packet fields, signed-field serialization, signing/verification hooks and the 100 mW cryptographic-energy debit. It is not represented as the user's exact lost local diff. The unsigned baseline matrix follows the final Appendix D.2 condition rows; the conflicting printed count in Table 3.10 is documented rather than concealed.
 
-The exact-version Ubuntu 24.04 provisioning workflow is documented in [`docs/ENVIRONMENT_SETUP.md`](docs/ENVIRONMENT_SETUP.md). Run `bash scripts/provision_ubuntu_24_04.sh` inside a clean Ubuntu 24.04 WSL2 distribution, or create a GitHub Codespace using `.devcontainer/devcontainer.json`. The installer pins OMNeT++ 6.3.0, INET 4.6.0, liboqs 0.11.0 and OpenSSL 3.0.13 to match the latest dissertation.
+The reference_results/ CSV files preserve reported dissertation summary values for comparison only. They are not raw data and are never fed into the newly generated statistical analysis.
 
-The GitHub Actions workflow validates the reconstructed files; it does not run the full simulation campaign. The upstream INET tree still needs the research-specific AODV and energy-storage modifications integrated from the supplied excerpts before the simulation runners can be used.
+See docs/RECONSTRUCTION_NOTES.md and patches/INET_AODV_INTEGRATION_GUIDE.md for the assumptions and implementation boundaries.
