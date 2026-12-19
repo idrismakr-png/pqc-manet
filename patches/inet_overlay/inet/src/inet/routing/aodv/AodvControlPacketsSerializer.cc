@@ -21,11 +21,7 @@ B getPqcExtensionLength(const Ptr<const AodvControlPacket>& pkt)
         return B(0);
     if (signatureSize == 0 || publicKeySize == 0)
         throw cRuntimeError("AODV PQC extension must contain both signature and public key");
-    if (signatureSize > std::numeric_limits<uint32_t>::max() ||
-        publicKeySize > std::numeric_limits<uint32_t>::max())
-        throw cRuntimeError("AODV PQC signature/public key exceeds 32-bit wire length");
-    // The two 32-bit lengths delimit the variable-sized signature and public key.
-    return B(8 + signatureSize + publicKeySize);
+    return B(signatureSize + publicKeySize);
 }
 
 void serializePqcExtension(MemoryOutputStream& stream, const Ptr<const AodvControlPacket>& pkt)
@@ -37,17 +33,20 @@ void serializePqcExtension(MemoryOutputStream& stream, const Ptr<const AodvContr
     if (signatureSize == 0 || publicKeySize == 0)
         throw cRuntimeError("AODV PQC extension must contain both signature and public key");
 
-    stream.writeUint32Be(static_cast<uint32_t>(signatureSize));
+    // The dissertation defines packet overhead as signature bytes + public-key
+    // bytes, with no extra length fields. The receiver infers the split from
+    // the supported scheme encodings: ML-DSA-44 (2420+1312), ML-DSA-65
+    // (3309+1952), or ECDSA secp256k1 (DER signature 68..72 + 65-byte key).
     for (size_t i = 0; i < signatureSize; ++i)
         stream.writeByte(pkt->getSignature(i));
-    stream.writeUint32Be(static_cast<uint32_t>(publicKeySize));
     for (size_t i = 0; i < publicKeySize; ++i)
         stream.writeByte(pkt->getPublicKey(i));
 }
 
 void deserializePqcExtension(MemoryInputStream& stream, const Ptr<AodvControlPacket>& pkt)
 {
-    if (stream.getRemainingLength() == b(0))
+    const size_t extensionSize = static_cast<size_t>(stream.getRemainingLength().get<B>());
+    if (extensionSize == 0)
         return; // Backwards-compatible unsigned AODV message.
 
     auto failAndSkipRemainder = [&]() {
@@ -55,38 +54,32 @@ void deserializePqcExtension(MemoryInputStream& stream, const Ptr<AodvControlPac
         stream.seek(stream.getLength());
     };
 
-    if (stream.getRemainingLength().get<B>() < 4) {
-        failAndSkipRemainder();
-        return;
+    size_t signatureSize = 0;
+    size_t publicKeySize = 0;
+    if (extensionSize == 2420 + 1312) {
+        signatureSize = 2420; publicKeySize = 1312; // ML-DSA-44
     }
-    const uint32_t signatureSize = stream.readUint32Be();
-    const auto remainingAfterSignatureLength = stream.getRemainingLength().get<B>();
-    if (signatureSize == 0 || remainingAfterSignatureLength < 4 ||
-        signatureSize > remainingAfterSignatureLength - 4) {
+    else if (extensionSize == 3309 + 1952) {
+        signatureSize = 3309; publicKeySize = 1952; // ML-DSA-65
+    }
+    else if (extensionSize >= 68 + 65 && extensionSize <= 72 + 65) {
+        signatureSize = extensionSize - 65; publicKeySize = 65; // ECDSA DER + uncompressed key
+    }
+    else {
         failAndSkipRemainder();
         return;
     }
 
     pkt->setSignatureArraySize(signatureSize);
-    for (uint32_t i = 0; i < signatureSize; ++i)
+    for (size_t i = 0; i < signatureSize; ++i)
         pkt->setSignature(i, stream.readByte());
 
-    const uint32_t publicKeySize = stream.readUint32Be();
-    if (publicKeySize == 0 || stream.getRemainingLength().get<B>() < publicKeySize) {
-        failAndSkipRemainder();
-        return;
-    }
-
     pkt->setPublicKeyArraySize(publicKeySize);
-    for (uint32_t i = 0; i < publicKeySize; ++i)
+    for (size_t i = 0; i < publicKeySize; ++i)
         pkt->setPublicKey(i, stream.readByte());
 
-    // Restore the base AODV chunk length plus the two framing words and arrays.
-    pkt->setChunkLength(pkt->getChunkLength() + B(8 + signatureSize + publicKeySize));
-
-    // The extension occupies the entire remaining datagram payload.
-    if (stream.getRemainingLength() != b(0))
-        failAndSkipRemainder();
+    // Match Algorithm 3.1: packet chunk length increases by the array sizes only.
+    pkt->setChunkLength(pkt->getChunkLength() + B(signatureSize + publicKeySize));
 }
 
 } // namespace
