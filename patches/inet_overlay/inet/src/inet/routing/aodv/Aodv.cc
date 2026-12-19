@@ -865,7 +865,7 @@ std::vector<uint8_t> Aodv::serializeAodvMessage(const Ptr<AodvControlPacket>& pk
         appendU32(payload, rrep->getDestSeqNum());
         appendAddress(payload, rrep->getOriginatorAddr());
         // Match INET's on-wire AODV RREP lifetime encoding (uint32 ms).
-        appendU32(payload, rrep->getLifeTime().inUnit(SIMTIME_MS));
+        appendU32(payload, static_cast<uint32_t>(rrep->getLifeTime().inUnit(SIMTIME_MS)));
     }
     else if (auto rerr = dynamicPtrCast<const Rerr>(pkt)) {
         const auto count = rerr->getUnreachableNodesArraySize();
