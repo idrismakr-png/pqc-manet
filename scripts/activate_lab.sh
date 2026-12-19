@@ -11,11 +11,17 @@ export OQS_ROOT="${OQS_ROOT:-$HOME/.local/liboqs-0.11.0}"
 export PATH="$OMNETPP_ROOT/bin:$PATH"
 export LD_LIBRARY_PATH="$OQS_ROOT/lib:$OQS_ROOT/lib64:$OPENSSL_ROOT_DIR/lib:$OPENSSL_ROOT_DIR/lib64:${LD_LIBRARY_PATH:-}"
 export PKG_CONFIG_PATH="$OQS_ROOT/lib/pkgconfig:$OQS_ROOT/lib64/pkgconfig:$OPENSSL_ROOT_DIR/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
+# Upstream environment scripts reference optional variables that may be unset
+# under this file's strict Bash mode. Relax nounset only during each source.
 if [[ -f "$OMNETPP_ROOT/setenv" ]]; then
+  set +u
   # shellcheck disable=SC1090
   source "$OMNETPP_ROOT/setenv" -q
+  set -u
 fi
 if [[ -f "$INET_ROOT/setenv" ]]; then
+  set +u
   # shellcheck disable=SC1090
   source "$INET_ROOT/setenv" -q
+  set -u
 fi
