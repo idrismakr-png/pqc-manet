@@ -5,6 +5,7 @@
 #include <chrono>
 #include <stdexcept>
 #include <memory>
+#include <algorithm>
 
 namespace {
 struct PKeyCtxDeleter { void operator()(EVP_PKEY_CTX *p) const { EVP_PKEY_CTX_free(p); } };
