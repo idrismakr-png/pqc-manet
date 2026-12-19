@@ -53,8 +53,8 @@ OPENSSL_LIBDIR="$OPENSSL_ROOT_DIR/lib"
 export EXTRA_MAKEMAKE_OPTIONS="-I$OQS_ROOT/include -I$OPENSSL_ROOT_DIR/include -L$OQS_LIBDIR -loqs -L$OPENSSL_LIBDIR -lcrypto -Wl,-rpath,$OQS_LIBDIR -Wl,-rpath,$OPENSSL_LIBDIR"
 # shellcheck disable=SC1090
 source "$OMNETPP_ROOT/setenv" -q
-# shellcheck disable=SC1090
-source "$INET_ROOT/setenv" -q
+# INET's setenv refuses to run before bin/inet exists, so do not source it
+# until after the first successful build.
 cd "$INET_ROOT"
 make cleanall
 make makefiles
