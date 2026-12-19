@@ -4,6 +4,7 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 JOBS="${JOBS:-4}"
+export JOBS
 OMNETPP_ROOT="${OMNETPP_ROOT:-$HOME/omnetpp-6.3.0}"
 INET_ROOT="${INET_ROOT:-$HOME/inet-4.6.0}"
 OPENSSL_PREFIX="${OPENSSL_PREFIX:-$HOME/.local/openssl-3.0.13}"
@@ -62,6 +63,11 @@ fi
 
 # OMNeT++ 6.3.0 official x86_64 binary/source distribution, checksum-verified.
 if [[ ! -f "$OMNETPP_ROOT/setenv" ]]; then
+  if [[ -e "$OMNETPP_ROOT" ]]; then
+    echo "OMNeT++ target path exists but has no setenv: $OMNETPP_ROOT" >&2
+    echo "Move/remove the incomplete directory or set OMNETPP_ROOT to a clean path." >&2
+    exit 2
+  fi
   mkdir -p "$BUILD_ROOT/omnetpp" && cd "$BUILD_ROOT/omnetpp"
   curl -fL --retry 3 -o omnetpp-6.3.0-linux-x86_64.tgz \
     https://github.com/omnetpp/omnetpp/releases/download/omnetpp-6.3.0/omnetpp-6.3.0-linux-x86_64.tgz
