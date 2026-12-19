@@ -34,6 +34,10 @@ jobs:
           mkdir -p /tmp/pqc-manet-bundle/source
           tar -xJf /tmp/pqc-manet-bundle/archive.tar.xz -C /tmp/pqc-manet-bundle/source
           cp -a /tmp/pqc-manet-bundle/source/. .
+          # The Actions token cannot create another workflow file without the
+          # separate workflows permission. Install the project tree first;
+          # add lab-validation.yml via the GitHub connection afterwards.
+          rm -f .github/workflows/lab-validation.yml
           rm -rf bootstrap
 
       - name: Commit expanded project tree
