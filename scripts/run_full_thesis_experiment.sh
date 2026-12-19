@@ -33,10 +33,10 @@ echo "== Validate full output completeness =="
 echo "== Extract per-repetition records =="
 "$PY" "$ROOT/scripts/extract_simulation_metrics.py" \
   --input "$ROOT/results/main_authenticated/raw" \
-  --output "$ROOT/results/analysis/main_per_repetition.csv"
+  --output "$ROOT/results/analysis/main_per_repetition.csv" --expected-runs 390
 "$PY" "$ROOT/scripts/extract_simulation_metrics.py" \
   --input "$ROOT/results/unsigned_aodv/raw" \
-  --output "$ROOT/results/analysis/unsigned_per_repetition.csv"
+  --output "$ROOT/results/analysis/unsigned_per_repetition.csv" --expected-runs 110
 
 echo "== Appendix C.2/C.3 aggregation and paired tests =="
 "$PY" "$ROOT/scripts/aggregate_main.py" \
