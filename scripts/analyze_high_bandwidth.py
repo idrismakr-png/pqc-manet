@@ -13,7 +13,7 @@ from collections import defaultdict
 NUM=r"[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?"
 SCALAR=re.compile(rf'^scalar\s+(\S+)\s+(?:"([^"]+)"|(\S+))\s+({NUM})\s*$')
 CONF=re.compile(r"HighBW50_(ECDSA|MLDSA44|MLDSA65|Unsigned)")
-DURATION=300.0
+UDP_ACTIVE_DURATION=290.0  # UDP BasicApp runs from 5s to 295s
 
 def parse(path: Path):
     data=defaultdict(list)
@@ -55,7 +55,7 @@ def parse(path: Path):
       "udp_sent":udp_sent,"udp_received":udp_rx,
       "udp_pdr_pct":100*udp_rx/udp_sent if udp_sent and not math.isnan(udp_sent) else math.nan,
       "udp_received_bytes":udp_bytes,
-      "udp_throughput_kbps":udp_bytes*8/DURATION/1000 if not math.isnan(udp_bytes) else math.nan,
+      "udp_throughput_kbps":udp_bytes*8/UDP_ACTIVE_DURATION/1000 if not math.isnan(udp_bytes) else math.nan,
       "avg_energy_consumed_j_per_node":energy,"energy_nodes_sampled":len(residual),
       "routing_rreq_sent":rq,"routing_rrep_sent":rp,"routing_rerr_sent":re_,
       "routing_overhead_ratio_per_ping":(rq+rp+re_)/ping_rx if ping_rx and not math.isnan(ping_rx) else math.nan,
