@@ -56,7 +56,9 @@ if [[ ! -f "$OQS_PREFIX/include/oqs/oqs.h" ]]; then
   fi
   cmake -S "$BUILD_ROOT/liboqs-0.11.0" -B "$BUILD_ROOT/liboqs-0.11.0/build" -GNinja \
     -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$OQS_PREFIX" \
-    -DBUILD_SHARED_LIBS=ON -DOQS_USE_OPENSSL=ON -DOPENSSL_ROOT_DIR="$OPENSSL_PREFIX"
+    -DBUILD_SHARED_LIBS=ON -DOQS_BUILD_ONLY_LIB=ON \
+    "-DOQS_MINIMAL_BUILD=SIG_ml_dsa_44;SIG_ml_dsa_65" \
+    -DOQS_USE_OPENSSL=ON -DOPENSSL_ROOT_DIR="$OPENSSL_PREFIX"
   cmake --build "$BUILD_ROOT/liboqs-0.11.0/build" --parallel "$JOBS"
   cmake --install "$BUILD_ROOT/liboqs-0.11.0/build"
 fi
