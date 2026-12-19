@@ -10,13 +10,13 @@ from pathlib import Path
 import argparse
 import pandas as pd
 
-METRICS={
- "PDR_pct":"PDR_pct",
- "rtt_mean_ms":"mean_rtt_ms",
- "throughput_bps":"throughput_bps",
- "avg_energy_consumed":"energy_j_per_node",
- "routing_overhead_ratio":"routing_overhead_ratio"
-}
+METRICS=[
+ "PDR_pct",
+ "rtt_mean_ms",
+ "throughput_bps",
+ "avg_energy_consumed",
+ "routing_overhead_ratio"
+]
 def baseline_key(scenario,level):
     lv=str(level).zfill(2)
     if scenario=="ScenarioA": return f"Unsigned_ScenarioA_{int(level)}"
@@ -41,12 +41,12 @@ def main():
         base=baseline_key(r["scenario"],r["level"])
         if base not in unsigned.index:raise SystemExit(f"Missing unsigned condition {base}")
         b=unsigned.loc[base]
-        for algorithm_metric,baseline_metric in METRICS.items():
-            signed_value=r[algorithm_metric+"_mean"]
-            unsigned_value=b[baseline_metric+"_mean"]
+        for metric in METRICS:
+            signed_value=r[metric+"_mean"]
+            unsigned_value=b[metric+"_mean"]
             rows.append({
                 "scenario":r["scenario"],"level":r["level"],"crypto":r["crypto"],
-                "unsigned_config":base,"metric":algorithm_metric,
+                "unsigned_config":base,"metric":metric,
                 "signed_mean":signed_value,"unsigned_mean":unsigned_value,
                 "signed_minus_unsigned":signed_value-unsigned_value,
                 "relative_change_pct":(signed_value-unsigned_value)/unsigned_value*100 if unsigned_value else None
