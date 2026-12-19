@@ -9,7 +9,7 @@ PY="$ROOT/.venv/bin/python"
 [[ -x "$PY" ]] || PY=python3
 
 echo "== Project and environment validation =="
-"$PY" "$PY" "$ROOT/scripts/validate_project.py"
+"$PY" "$ROOT/scripts/validate_project.py"
 bash "$ROOT/scripts/check_environment.sh"
 
 echo "== Cryptographic wrapper tests =="
@@ -28,10 +28,10 @@ echo "== 12 supplementary high-bandwidth runs (50 Mbps, 4 x 3) =="
 bash "$ROOT/scripts/run_high_bandwidth_50mbps.sh"
 
 echo "== Validate full output completeness =="
-"$PY" "$PY" "$ROOT/scripts/verify_campaign_outputs.py"
+"$PY" "$ROOT/scripts/verify_campaign_outputs.py"
 
 echo "== Extract per-repetition records =="
-"$PY" "$PY" "$ROOT/scripts/extract_simulation_metrics.py" \
+"$PY" "$ROOT/scripts/extract_simulation_metrics.py" \
   --input "$ROOT/results/main_authenticated/raw" \
   --output "$ROOT/results/analysis/main_per_repetition.csv" --expected-runs 390
 "$PY" "$ROOT/scripts/extract_simulation_metrics.py" \
@@ -39,27 +39,27 @@ echo "== Extract per-repetition records =="
   --output "$ROOT/results/analysis/unsigned_per_repetition.csv" --expected-runs 110
 
 echo "== Appendix C.2/C.3 aggregation and paired tests =="
-"$PY" "$PY" "$ROOT/scripts/aggregate_main.py" \
+"$PY" "$ROOT/scripts/aggregate_main.py" \
   --input "$ROOT/results/analysis/main_per_repetition.csv" \
   --output-dir "$ROOT/results/analysis"
-"$PY" "$PY" "$ROOT/scripts/aggregate_unsigned.py" \
+"$PY" "$ROOT/scripts/aggregate_unsigned.py" \
   --input "$ROOT/results/analysis/unsigned_per_repetition.csv" \
   --output-dir "$ROOT/results/analysis"
-"$PY" "$PY" "$ROOT/scripts/compare_signed_unsigned.py" \
+"$PY" "$ROOT/scripts/compare_signed_unsigned.py" \
   --signed "$ROOT/results/analysis/per_configuration_summary.csv" \
   --unsigned "$ROOT/results/analysis/unsigned_configuration_summary.csv" \
   --output "$ROOT/results/analysis/signed_vs_unsigned_comparison.csv"
 
 echo "== Appendix C.4 crypto-energy reconciliation =="
-"$PY" "$PY" "$ROOT/scripts/analyze_crypto_energy.py" \
+"$PY" "$ROOT/scripts/analyze_crypto_energy.py" \
   --input "$ROOT/results/main_authenticated/raw" \
   --output "$ROOT/results/analysis/crypto_energy_by_repetition.csv"
 
 echo "== Supplementary 50 Mbps per-run metrics and descriptive statistics =="
-"$PY" "$PY" "$ROOT/scripts/analyze_high_bandwidth.py"
+"$PY" "$ROOT/scripts/analyze_high_bandwidth.py"
 
 echo "== Regenerate tables and figures =="
-"$PY" "$PY" "$ROOT/scripts/regenerate_main_figures.py"
+"$PY" "$ROOT/scripts/regenerate_main_figures.py"
 
 cat > "$ROOT/results/analysis/reproduction_manifest.txt" <<EOF
 Source manuscript: latest December 2026 MPhil dissertation
