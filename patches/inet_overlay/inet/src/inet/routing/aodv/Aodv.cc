@@ -27,8 +27,11 @@
 #include "ECDSAScheme.h"
 #include "DilithiumScheme.h"
 
+#include <cstdint>
+#include <cstring>
 #include <memory>
 #include <stdexcept>
+#include <string>
 #include <vector>
 
 #ifdef INET_WITH_IPv6
@@ -816,98 +819,120 @@ void Aodv::updateRoutingTable(IRoute *route, const L3Address& nextHop, unsigned 
 
 // =============================================================================
 // Research extension: AODV signature and cryptographic-energy integration.
-// The serialization intentionally excludes hopCount because the RFC AODV
-// forwarding path mutates it at every hop. Incoming RERR verification remains
-// outside the implemented receive path, as recorded in the dissertation.
+// Serialization follows Table 3.3. Mutable hopCount and IP TTL are excluded.
+// RERR is signed but is not verified on reception, matching the dissertation.
 // =============================================================================
 namespace {
-constexpr double PQC_CPU_POWER_W = 0.1; // fixed CPU draw used by the manuscript
+constexpr double PQC_CPU_POWER_W = 0.1; // 100 mW
+
+void appendU32(std::vector<uint8_t>& out, uint32_t value)
+{
+    out.push_back(static_cast<uint8_t>((value >> 24) & 0xff));
+    out.push_back(static_cast<uint8_t>((value >> 16) & 0xff));
+    out.push_back(static_cast<uint8_t>((value >> 8) & 0xff));
+    out.push_back(static_cast<uint8_t>(value & 0xff));
+}
+void appendU64(std::vector<uint8_t>& out, uint64_t value)
+{
+    for (int shift = 56; shift >= 0; shift -= 8)
+        out.push_back(static_cast<uint8_t>((value >> shift) & 0xff));
+}
+void appendString(std::vector<uint8_t>& out, const std::string& value)
+{
+    if (value.size() > UINT32_MAX)
+        throw cRuntimeError("AODV signature payload field exceeds 32-bit length");
+    appendU32(out, static_cast<uint32_t>(value.size()));
+    out.insert(out.end(), value.begin(), value.end());
+}
+void appendAddress(std::vector<uint8_t>& out, const L3Address& address)
+{
+    appendString(out, address.str());
+}
 }
 
 std::vector<uint8_t> Aodv::serializeAodvMessage(const Ptr<AodvControlPacket>& pkt) const
 {
-    std::vector<uint8_t> buf;
-    auto pushU32 = [&buf](uint32_t v) {
-        buf.push_back(static_cast<uint8_t>((v >> 24) & 0xFF));
-        buf.push_back(static_cast<uint8_t>((v >> 16) & 0xFF));
-        buf.push_back(static_cast<uint8_t>((v >> 8) & 0xFF));
-        buf.push_back(static_cast<uint8_t>(v & 0xFF));
-    };
-    auto pushU8 = [&buf](uint8_t v) { buf.push_back(v); };
-
-    pushU8(static_cast<uint8_t>(pkt->getPacketType()));
+    std::vector<uint8_t> payload;
+    appendU32(payload, static_cast<uint32_t>(pkt->getPacketType()));
 
     if (auto rreq = dynamicPtrCast<const Rreq>(pkt)) {
-        pushU32(rreq->getRreqId());
-        pushU32(rreq->getOriginatorSeqNum());
-        pushU32(rreq->getDestSeqNum());
-        auto origin = rreq->getOriginatorAddr().str();
-        auto dest = rreq->getDestAddr().str();
-        buf.insert(buf.end(), origin.begin(), origin.end());
-        buf.insert(buf.end(), dest.begin(), dest.end());
+        // packetType, rreqId, originatorAddr, originatorSeqNum, destAddr, destSeqNum
+        appendU32(payload, rreq->getRreqId());
+        appendAddress(payload, rreq->getOriginatorAddr());
+        appendU32(payload, rreq->getOriginatorSeqNum());
+        appendAddress(payload, rreq->getDestAddr());
+        appendU32(payload, rreq->getDestSeqNum());
     }
     else if (auto rrep = dynamicPtrCast<const Rrep>(pkt)) {
-        pushU32(rrep->getDestSeqNum());
-        auto origin = rrep->getOriginatorAddr().str();
-        auto dest = rrep->getDestAddr().str();
-        buf.insert(buf.end(), origin.begin(), origin.end());
-        buf.insert(buf.end(), dest.begin(), dest.end());
+        // packetType, destAddr, destSeqNum, originatorAddr, lifeTime
+        appendAddress(payload, rrep->getDestAddr());
+        appendU32(payload, rrep->getDestSeqNum());
+        appendAddress(payload, rrep->getOriginatorAddr());
+        const double lifetimeSeconds = rrep->getLifeTime().dbl();
+        static_assert(sizeof(lifetimeSeconds) == sizeof(uint64_t),
+                      "AODV lifetime serialization expects 64-bit double");
+        uint64_t lifetimeBits = 0;
+        std::memcpy(&lifetimeBits, &lifetimeSeconds, sizeof(lifetimeBits));
+        appendU64(payload, lifetimeBits);
     }
     else if (auto rerr = dynamicPtrCast<const Rerr>(pkt)) {
-        for (size_t i = 0; i < rerr->getUnreachableNodesArraySize(); ++i) {
-            auto address = rerr->getUnreachableNodes(i).addr.str();
-            buf.insert(buf.end(), address.begin(), address.end());
-            pushU32(rerr->getUnreachableNodes(i).seqNum);
+        const auto count = rerr->getUnreachableNodesArraySize();
+        if (count > UINT32_MAX)
+            throw cRuntimeError("AODV RERR contains too many unreachable nodes");
+        appendU32(payload, static_cast<uint32_t>(count));
+        for (size_t i = 0; i < count; ++i) {
+            const auto& node = rerr->getUnreachableNodes(i);
+            appendAddress(payload, node.addr);
+            appendU32(payload, node.seqNum);
         }
     }
-    return buf;
+    return payload;
 }
 
 void Aodv::accountCryptoEnergy(double durationUs)
 {
-    const double energyJ = PQC_CPU_POWER_W * durationUs / 1e6;
+    const double energyJ = PQC_CPU_POWER_W * durationUs / 1000000.0;
+    if (!std::isfinite(energyJ) || energyJ <= 0)
+        return;
     totalCryptoEnergyJ += energyJ;
     auto *storage = dynamic_cast<inet::power::SimpleEpEnergyStorage *>(
         host ? host->getSubmodule("energyStorage") : nullptr);
-    if (storage && energyJ > 0)
+    if (storage)
         storage->drainBy(energyJ);
 }
 
 void Aodv::signOutgoingPacket(const Ptr<AodvControlPacket>& pkt)
 {
-    switch (pkt->getPacketType()) {
-        case RREQ:
-        case RREQ_IPv6: totalRreqSent++; break;
-        case RREP:
-        case RREP_IPv6: totalRrepSent++; break;
-        case RERR:
-        case RERR_IPv6: totalRerrSent++; break;
-        case RREPACK:
-        case RREPACK_IPv6: totalRrepAckSent++; break;
+    const auto type = pkt->getPacketType();
+    bool supportedForSigning = false;
+    switch (type) {
+        case RREQ: case RREQ_IPv6:
+            totalRreqSent++; supportedForSigning = true; break;
+        case RREP: case RREP_IPv6:
+            totalRrepSent++; supportedForSigning = true; break;
+        case RERR: case RERR_IPv6:
+            totalRerrSent++; supportedForSigning = true; break;
+        case RREPACK: case RREPACK_IPv6:
+            totalRrepAckSent++; break;
         default: break;
     }
-
-    if (!pqcEnabled || !crypto_)
+    // The dissertation signs RREQ, RREP and RERR only; RREP-ACK is not signed.
+    if (!supportedForSigning || !pqcEnabled || !crypto_)
         return;
-    // The same signed packet may be forwarded. Do not append a second
-    // signature or charge the signing operation again.
+    // Forwarded packets retain the originator's signature.
     if (pkt->getSignatureArraySize() > 0)
         return;
 
-    auto payload = serializeAodvMessage(pkt);
-    auto signature = crypto_->sign(payload);
+    const auto payload = serializeAodvMessage(pkt);
+    const auto signature = crypto_->sign(payload);
     pkt->setSignatureArraySize(signature.size());
     for (size_t i = 0; i < signature.size(); ++i)
         pkt->setSignature(i, signature[i]);
-    pkt->setSignTimeUs(crypto_->lastSignTimeUs());
-
     pkt->setPublicKeyArraySize(myPublicKey_.size());
     for (size_t i = 0; i < myPublicKey_.size(); ++i)
         pkt->setPublicKey(i, myPublicKey_[i]);
-
-    // Account for the added communication payload in the transmitted packet.
-    const size_t cryptoBytes = signature.size() + myPublicKey_.size();
-    pkt->setChunkLength(pkt->getChunkLength() + B(cryptoBytes));
+    pkt->setSignTimeUs(crypto_->lastSignTimeUs());
+    pkt->setChunkLength(pkt->getChunkLength() + B(signature.size() + myPublicKey_.size()));
 
     totalSignCount++;
     totalSignTimeUs += crypto_->lastSignTimeUs();
@@ -918,19 +943,21 @@ bool Aodv::verifyIncomingPacket(const Ptr<AodvControlPacket>& pkt)
 {
     if (!pqcEnabled || !crypto_)
         return true;
-
-    std::vector<uint8_t> signature(pkt->getSignatureArraySize());
-    std::vector<uint8_t> publicKey(pkt->getPublicKeyArraySize());
-    for (size_t i = 0; i < signature.size(); ++i)
-        signature[i] = pkt->getSignature(i);
-    for (size_t i = 0; i < publicKey.size(); ++i)
-        publicKey[i] = pkt->getPublicKey(i);
-
     totalVerifyCount++;
-    if (signature.empty() || publicKey.empty()) {
+
+    const size_t signatureSize = pkt->getSignatureArraySize();
+    const size_t publicKeySize = pkt->getPublicKeyArraySize();
+    if (signatureSize == 0 || publicKeySize == 0) {
         totalVerifyFailures++;
         return false;
     }
+
+    std::vector<uint8_t> signature(signatureSize);
+    std::vector<uint8_t> publicKey(publicKeySize);
+    for (size_t i = 0; i < signatureSize; ++i)
+        signature[i] = pkt->getSignature(i);
+    for (size_t i = 0; i < publicKeySize; ++i)
+        publicKey[i] = pkt->getPublicKey(i);
 
     const auto payload = serializeAodvMessage(pkt);
     const bool valid = crypto_->verify(payload, signature, publicKey);
