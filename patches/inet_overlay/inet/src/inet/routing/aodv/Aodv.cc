@@ -27,6 +27,7 @@
 #include "ECDSAScheme.h"
 #include "DilithiumScheme.h"
 
+#include <cmath>
 #include <cstdint>
 #include <cstring>
 #include <memory>
