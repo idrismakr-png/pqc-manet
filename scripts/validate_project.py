@@ -5,7 +5,7 @@ import re
 
 ROOT = Path(__file__).resolve().parents[1]
 def read(path): return (ROOT / path).read_text()
-def configs(path): return re.findall(r'^\\[Config\\s+([^\\]]+)\\]', read(path), re.M)
+def configs(path): return re.findall(r'^\[Config\s+([^\]]+)\]', read(path), re.M)
 
 main = configs("simulations/scenarios.ini")
 unsigned = configs("simulations/unsigned_aodv.ini")
@@ -39,7 +39,7 @@ assert "repeat = 3" in high_ini
 assert "**.wlan[*].bitrate = 2Mbps" in main_ini and "**.wlan[*].bitrate = 2Mbps" in unsigned_ini
 assert "**.wlan[*].bitrate = 50Mbps" in high_ini
 assert "pqcEnabled = false" in unsigned_ini
-assert not re.search(r"\\*\\*\\.pqcEnabled\\s*=\\s*true", unsigned_ini), "Unsigned baseline enables signatures"
+assert not re.search(r"\*\*\.pqcEnabled\s*=\s*true", unsigned_ini), "Unsigned baseline enables signatures"
 assert "**.cryptoAlgorithm = \"Dilithium2\"" in main_ini
 assert "**.cryptoAlgorithm = \"Dilithium3\"" in main_ini
 assert "UdpBasicApp" in high_ini and "UdpSink" in high_ini
