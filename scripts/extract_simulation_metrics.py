@@ -106,6 +106,16 @@ def main():
             raise SystemExit(f'{f}: missing residualEnergyCapacity:last samples')
         if not (0.0 <= metrics['PDR_pct'] <= 100.0):
             raise SystemExit(f'{f}: implausible PDR {metrics["PDR_pct"]}')
+        if meta['crypto'] in ('ECDSA', 'ML-DSA-44', 'ML-DSA-65'):
+            for field in ('pqc_sign_count', 'pqc_verify_count',
+                          'pqc_total_sign_time_us', 'pqc_total_verify_time_us',
+                          'pqc_total_crypto_energy_j'):
+                if not math.isfinite(metrics[field]):
+                    raise SystemExit(f'{f}: authenticated run is missing {field}')
+            if metrics['pqc_sign_count'] <= 0 or metrics['pqc_verify_count'] <= 0:
+                raise SystemExit(f'{f}: authenticated run has no sign/verify operations')
+            if metrics['pqc_avg_sign_us'] <= 0 or metrics['pqc_avg_verify_us'] <= 0:
+                raise SystemExit(f'{f}: invalid mean sign/verify timing')
         # RTT is undefined if no response was received; retain NaN rather than inventing zero.
         if metrics['pings_received'] > 0 and not math.isfinite(metrics['rtt_mean_ms']):
             raise SystemExit(f'{f}: PingApp received replies but rttMeanMs is missing')
