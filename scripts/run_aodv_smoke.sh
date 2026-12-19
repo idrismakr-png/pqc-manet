@@ -2,15 +2,28 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 source "$ROOT/scripts/activate_lab.sh"
+
 "$ROOT/scripts/check_environment.sh"
+python3 "$ROOT/scripts/validate_project.py"
 "$ROOT/scripts/run_crypto_selftest.sh"
-# One deterministic-seed smoke repetition per cryptographic configuration.
+"$ROOT/scripts/run_security_tests.sh"
+
+# Signed main experiment: one seed for each algorithm.
 "$ROOT/scripts/run_main_authenticated.sh" ScenarioA_25_ECDSA 1
 "$ROOT/scripts/run_main_authenticated.sh" ScenarioA_25_Dilithium2 1
 "$ROOT/scripts/run_main_authenticated.sh" ScenarioA_25_Dilithium3 1
+
+# Unsigned baseline: one representative run.
+"$ROOT/scripts/run_unsigned_aodv.sh" Unsigned_ScenarioA_25 1
+
+# High-bandwidth mixed UDP/Ping traffic: one representative ECDSA run.
+"$ROOT/scripts/run_high_bandwidth_50mbps.sh" HighBW50_ECDSA 1
+
 python3 "$ROOT/scripts/extract_simulation_metrics.py" \
-  --results-root "$ROOT/results/main_authenticated/raw" \
-  --output "$ROOT/results/analysis/smoke_per_repetition.csv" \
-  --allow-partial
-test -s "$ROOT/results/analysis/smoke_per_repetition.csv"
-echo "AODV smoke run completed for ECDSA, ML-DSA-44 and ML-DSA-65."
+  --input "$ROOT/results/main_authenticated/raw" \
+  --output "$ROOT/results/analysis/smoke_signed_per_repetition.csv"
+python3 "$ROOT/scripts/extract_simulation_metrics.py" \
+  --input "$ROOT/results/unsigned_aodv/raw" \
+  --output "$ROOT/results/analysis/smoke_unsigned_per_repetition.csv"
+python3 "$ROOT/scripts/analyze_high_bandwidth.py" --allow-partial
+echo "PASS: signed/unsigned AODV runs, 50 Mbps UDP/Ping run, wrapper and verifier smoke tests."
