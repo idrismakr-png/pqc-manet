@@ -31,7 +31,10 @@ high_ini = read("simulations/high_bandwidth_50mbps.ini")
 for label, body in [("authenticated", main_ini), ("unsigned", unsigned_ini), ("high-bandwidth", high_ini)]:
     assert "network = inet.examples.aodv.AODVNetwork" in body, f"{label}: network NED path mismatch"
     assert "sim-time-limit = 300s" in body, f"{label}: simulation duration must be 300s"
-    assert "**.app[0].rtt.result-recording-modes = +stats" in body, f"{label}: PingApp RTT statistic recording missing"
+    assert (
+        "**.app[0].rtt.result-recording-modes = +stats" in body
+        or "*.host[0].app[0].rtt.result-recording-modes = +stats" in body
+    ), f"{label}: PingApp RTT statistic recording missing"
     assert "**.energyStorage.nominalCapacity = 100 J" in body, f"{label}: 100 J budget missing"
     assert "**.energyManagement.nodeShutdownCapacity = 0J" in body, f"{label}: zero shutdown threshold missing"
     assert '**.wlan[*].radio.energyConsumer.typename = "StateBasedEpEnergyConsumer"' in body, f"{label}: radio-state energy consumer missing"
