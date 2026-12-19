@@ -102,8 +102,12 @@ def main():
             raise SystemExit(f'{f}: missing/invalid PingApp "Pings sent" scalar')
         if not math.isfinite(metrics['pings_received']):
             raise SystemExit(f'{f}: missing PingApp pingRxSeq:count scalar')
-        if metrics['node_count_energy_samples'] <= 0 or not math.isfinite(metrics['avg_energy_consumed']):
-            raise SystemExit(f'{f}: missing residualEnergyCapacity:last samples')
+        expected_nodes = int(meta['level']) if meta['scenario'] == 'ScenarioA' else 50
+        if metrics['node_count_energy_samples'] != expected_nodes or not math.isfinite(metrics['avg_energy_consumed']):
+            raise SystemExit(
+                f'{f}: expected {expected_nodes} final energy samples, '
+                f'found {metrics["node_count_energy_samples"]}'
+            )
         if not (0.0 <= metrics['PDR_pct'] <= 100.0):
             raise SystemExit(f'{f}: implausible PDR {metrics["PDR_pct"]}')
         if meta['crypto'] in ('ECDSA', 'ML-DSA-44', 'ML-DSA-65'):
