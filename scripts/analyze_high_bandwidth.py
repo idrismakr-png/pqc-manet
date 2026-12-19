@@ -1,22 +1,111 @@
 #!/usr/bin/env python3
-"""Separate per-run analysis for the 50 Mbps four-configuration experiment."""
-import argparse, csv, re, math
+"""Analyse the 50 Mbps multi-traffic runs independently from the 390 main runs.
+
+The archived 50 Mbps output identifies UDP BasicApp (host[1]) and UdpSink
+(host[49]) as the traffic source/sink. Accordingly, PDR and throughput below
+are UDP-based; RTT remains the PingApp scalar from host[0].
+"""
+from __future__ import annotations
+import argparse, csv, math, re
 from pathlib import Path
 from collections import defaultdict
-from extract_simulation_metrics import parse_file
+
+NUM=r"[-+]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[eE][-+]?\\d+)?"
+SCALAR=re.compile(rf'^scalar\\s+(\\S+)\\s+(?:"([^"]+)"|(\\S+))\\s+({NUM})\\s*$')
+CONF=re.compile(r"HighBW50_(ECDSA|MLDSA44|MLDSA65|Unsigned)")
+DURATION=300.0
+
+def parse(path: Path):
+    data=defaultdict(list)
+    for line in path.read_text(errors="replace").splitlines():
+        m=SCALAR.match(line.strip())
+        if m:
+            mod,quoted,bare,value=m.groups()
+            data[(mod,quoted if quoted is not None else bare)].append(float(value))
+    def get(module,metric):
+        vals=data.get((module,metric),[])
+        return vals[-1] if vals else math.nan
+    def sum_suffix(suffix,metric):
+        return sum(vals[-1] for (module,name),vals in data.items()
+                   if module.endswith(suffix) and name==metric)
+    ping="AODVNetwork.host[0].app[0]"
+    src="AODVNetwork.host[1].app[0]"
+    dst="AODVNetwork.host[49].app[0]"
+    pings=get(ping,"Pings sent")
+    ping_rx=get(ping,"pingRxSeq:count")
+    rtt=get(ping,"rttMeanMs")
+    udp_sent=get(src,"packetSent:count")
+    udp_rx=get(dst,"packetReceived:count")
+    udp_bytes=get(dst,"packetReceived:sum(packetBytes)")
+    residual=[v[-1] for (m,n),v in data.items() if m.endswith(".energyStorage") and n=="residualEnergyCapacity:last"]
+    energy=100.0-sum(residual)/len(residual) if residual else math.nan
+    rq=sum_suffix(".aodv","routing.totalRreqSent")
+    rp=sum_suffix(".aodv","routing.totalRrepSent")
+    re_=sum_suffix(".aodv","routing.totalRerrSent")
+    sc=sum_suffix(".aodv","pqc.totalSignCount")
+    vc=sum_suffix(".aodv","pqc.totalVerifyCount")
+    vf=sum_suffix(".aodv","pqc.totalVerifyFailures")
+    st=sum_suffix(".aodv","pqc.totalSignTimeUs")
+    vt=sum_suffix(".aodv","pqc.totalVerifyTimeUs")
+    ce=sum_suffix(".aodv","pqc.totalCryptoEnergyJ")
+    return {
+      "ping_sent":pings,"ping_received":ping_rx,
+      "ping_pdr_pct":100*ping_rx/pings if pings and not math.isnan(pings) else math.nan,
+      "rtt_mean_ms":rtt,
+      "udp_sent":udp_sent,"udp_received":udp_rx,
+      "udp_pdr_pct":100*udp_rx/udp_sent if udp_sent and not math.isnan(udp_sent) else math.nan,
+      "udp_received_bytes":udp_bytes,
+      "udp_throughput_kbps":udp_bytes*8/DURATION/1000 if not math.isnan(udp_bytes) else math.nan,
+      "avg_energy_consumed_j_per_node":energy,"energy_nodes_sampled":len(residual),
+      "routing_rreq_sent":rq,"routing_rrep_sent":rp,"routing_rerr_sent":re_,
+      "routing_overhead_ratio_per_ping":(rq+rp+re_)/ping_rx if ping_rx and not math.isnan(ping_rx) else math.nan,
+      "pqc_sign_count":sc,"pqc_verify_count":vc,"pqc_verify_failures":vf,
+      "pqc_total_sign_time_us":st,"pqc_total_verify_time_us":vt,
+      "pqc_avg_sign_us":st/sc if sc else math.nan,
+      "pqc_avg_verify_us":vt/vc if vc else math.nan,
+      "pqc_total_crypto_energy_j":ce
+    }
 
 def main():
-    ap=argparse.ArgumentParser(); ap.add_argument('--input',default='results/high_bandwidth_50mbps/raw'); ap.add_argument('--output',default='results/high_bandwidth_50mbps/analysis/highbw_per_repetition.csv'); a=ap.parse_args()
+    ap=argparse.ArgumentParser()
+    ap.add_argument("--input",default="results/high_bandwidth_50mbps/raw")
+    ap.add_argument("--output-dir",default="results/high_bandwidth_50mbps/analysis")
+    ap.add_argument("--allow-partial",action="store_true",help="permit incomplete data for a smoke test")
+    a=ap.parse_args()
+    base=Path(a.input)
+    files=sorted(base.glob("HighBW50_*/HighBW50_*.sca"))
     rows=[]
-    for f in sorted(Path(a.input).rglob('*.sca')):
-        m=re.search(r'HighBW50_(ECDSA|MLDSA44|MLDSA65|Unsigned)',f.stem)
+    for f in files:
+        m=CONF.search(f.stem)
         if not m: continue
-        crypto={'MLDSA44':'ML-DSA-44','MLDSA65':'ML-DSA-65'}.get(m.group(1),m.group(1))
-        rep=re.search(r'rep(\d+)',f.stem)
-        rows.append({'file':str(f),'configuration':m.group(0),'crypto':crypto,'rep':int(rep.group(1)) if rep else None,**parse_file(f)})
-    if not rows: raise SystemExit(f'No high-bandwidth .sca files found in {a.input}')
-    out=Path(a.output); out.parent.mkdir(parents=True,exist_ok=True)
-    with out.open('w',newline='') as fp:
-        w=csv.DictWriter(fp,fieldnames=rows[0].keys());w.writeheader();w.writerows(rows)
-    print(f'Wrote {len(rows)} per-repetition rows to {out}; expected 12 for a complete run.')
-if __name__=='__main__': main()
+        key=m.group(1)
+        algorithm={"MLDSA44":"ML-DSA-44","MLDSA65":"ML-DSA-65"}.get(key,key)
+        rep=re.search(r"_rep(\\d+)",f.stem)
+        if not rep: continue
+        rows.append({"sca_file":str(f),"configuration":f"HighBW50_{key}",
+                     "algorithm":algorithm,"rep":int(rep.group(1)),**parse(f)})
+    expected={(k,r) for k in ("ECDSA","MLDSA44","MLDSA65","Unsigned") for r in (1,2,3)}
+    observed={(x["configuration"].replace("HighBW50_",""),x["rep"]) for x in rows}
+    missing=sorted(expected-observed)
+    if not rows: raise SystemExit(f"No high-bandwidth .sca files under {base}")
+    if missing and not a.allow_partial: raise SystemExit(f"Expected 12 runs; missing {missing}")
+    out=Path(a.output_dir);out.mkdir(parents=True,exist_ok=True)
+    with (out/"highbw_per_repetition.csv").open("w",newline="") as fp:
+        w=csv.DictWriter(fp,fieldnames=list(rows[0]));w.writeheader();w.writerows(rows)
+    metrics=[k for k in rows[0] if k not in ("sca_file","configuration","algorithm","rep")]
+    summary=[]
+    for algo in ("ECDSA","ML-DSA-44","ML-DSA-65","Unsigned"):
+        group=[x for x in rows if x["algorithm"]==algo]
+        if not group: continue
+        item={"algorithm":algo,"n_repetitions":len(group)}
+        for metric in metrics:
+            vals=[float(x[metric]) for x in group if x[metric] is not None and math.isfinite(float(x[metric]))]
+            item[metric+"_mean"]=sum(vals)/len(vals) if vals else math.nan
+            item[metric+"_sd"]=(sum((v-item[metric+"_mean"])**2 for v in vals)/(len(vals)-1))**0.5 if len(vals)>1 else math.nan
+        summary.append(item)
+    with (out/"highbw_summary_mean_sd.csv").open("w",newline="") as fp:
+        w=csv.DictWriter(fp,fieldnames=list(summary[0]));w.writeheader();w.writerows(summary)
+    print(f"Saved {len(rows)} high-bandwidth replications to {out}")
+    if missing: print(f"PARTIAL smoke dataset; {len(missing)} of 12 replications missing: {missing}")
+    else: print("PASS: 4 configurations x 3 repetitions = 12 runs")
+if __name__=="__main__": main()
