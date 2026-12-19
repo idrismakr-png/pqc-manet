@@ -1,8 +1,6 @@
 name: PQC-MANET INET build and smoke test
 
 on:
-  push:
-    branches: [reproduction/full-thesis-reproduction]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -12,6 +10,9 @@ permissions:
 
 jobs:
   build-and-smoke:
+    concurrency:
+      group: pqc-manet-build-smoke
+      cancel-in-progress: true
     runs-on: ubuntu-24.04
     timeout-minutes: 350
     env:
