@@ -1,0 +1,41 @@
+name: PQC-MANET project validation
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate-project:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install analysis dependencies
+        run: python -m pip install -r requirements-analysis.txt
+
+      - name: Validate experiment matrix
+        run: python scripts/validate_project.py
+
+      - name: Check shell scripts
+        run: bash -n scripts/*.sh
+
+      - name: Compile Python scripts
+        run: python -m compileall -q scripts
+
+      - name: Verify repository setup assets
+        run: |
+          test -f .devcontainer/devcontainer.json
+          test -f environment/toolchain.lock.json
+          test -f docs/ENVIRONMENT_SETUP.md
+          test -f patches/INET_AODV_INTEGRATION_GUIDE.md
