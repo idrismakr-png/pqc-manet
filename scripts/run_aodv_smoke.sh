@@ -10,8 +10,8 @@ bash "$ROOT/scripts/run_security_tests.sh"
 
 # Signed main experiment: one seed for each algorithm.
 bash "$ROOT/scripts/run_main_authenticated.sh" ScenarioA_25_ECDSA 1
-"$ROOT/scripts/run_main_authenticated.sh" ScenarioA_25_Dilithium2 1
-"$ROOT/scripts/run_main_authenticated.sh" ScenarioA_25_Dilithium3 1
+bash "$ROOT/scripts/run_main_authenticated.sh" ScenarioA_25_Dilithium2 1
+bash "$ROOT/scripts/run_main_authenticated.sh" ScenarioA_25_Dilithium3 1
 
 # Unsigned baseline: one representative run.
 bash "$ROOT/scripts/run_unsigned_aodv.sh" Unsigned_ScenarioA_25 1
