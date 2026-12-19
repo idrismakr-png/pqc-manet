@@ -10,8 +10,8 @@ import argparse, csv, math, re
 from pathlib import Path
 from collections import defaultdict
 
-NUM=r"[-+]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[eE][-+]?\\d+)?"
-SCALAR=re.compile(rf'^scalar\\s+(\\S+)\\s+(?:"([^"]+)"|(\\S+))\\s+({NUM})\\s*$')
+NUM=r"[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?"
+SCALAR=re.compile(rf'^scalar\s+(\S+)\s+(?:"([^"]+)"|(\S+))\s+({NUM})\s*$')
 CONF=re.compile(r"HighBW50_(ECDSA|MLDSA44|MLDSA65|Unsigned)")
 DURATION=300.0
 
@@ -80,7 +80,7 @@ def main():
         if not m: continue
         key=m.group(1)
         algorithm={"MLDSA44":"ML-DSA-44","MLDSA65":"ML-DSA-65"}.get(key,key)
-        rep=re.search(r"_rep(\\d+)",f.stem)
+        rep=re.search(r"_rep(\d+)",f.stem)
         if not rep: continue
         rows.append({"sca_file":str(f),"configuration":f"HighBW50_{key}",
                      "algorithm":algorithm,"rep":int(rep.group(1)),**parse(f)})
