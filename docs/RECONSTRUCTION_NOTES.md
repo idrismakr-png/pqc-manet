@@ -2,32 +2,33 @@
 
 ## Source hierarchy
 
-- **Primary**: the latest dissertation uploaded in this conversation (183 pages; December 2026 title page). This document includes the signed/unsigned baseline and supplementary 50 Mbps experiments.
-- **Secondary**: the earlier pre-internal-seminar dissertation (170 pages), used only to identify the earlier state and avoid importing obsolete content.
-- **Additional archived evidence**: a terminal-session text file from the prior WSL project session, which contains the high-bandwidth INI file, source snippets and the AODV changes observed in the former working tree.
+- **Primary**: the latest December 2026 dissertation uploaded in this conversation (183 pages). It governs the experiment matrix, AODV signed fields, energy model, high-bandwidth scenario, metrics and verification tests.
+- **Secondary**: earlier dissertation versions, used only to identify changes between drafts.
+- **Additional archived evidence**: terminal-session captures from the lost WSL project, used for the fully qualified AODV network path, previous source edits and the supplementary 50 Mbps execution records.
 
-## Experimental sets kept separate
+## Experiment sets
 
-1. Main authenticated experiment: 39 configs × 10 repetitions = 390 simulations; 2 Mbps channel; density, mobility and traffic-load scenarios.
-2. Unsigned AODV baseline: 11 unique conditions × 10 repetitions = 110 simulations; unsigned authentication switch.
-3. Supplementary high-bandwidth experiment: four configurations (ECDSA, ML-DSA-44, ML-DSA-65, unsigned) × three repetitions = 12 simulations; 50 Mbps channel, concurrent ICMP PingApp and UDP traffic.
-4. Security tests: separate 24-case ML-DSA-44 verification test suite and synthetic negative-control program.
+1. **Main authenticated AODV** — 39 configurations × 10 repetitions = 390 runs, 2 Mbps channel. The 39 combinations are 4 density levels × 3 algorithms, 5 mobility levels × 3 algorithms, and 4 traffic levels × 3 algorithms. The common reference physical condition is intentionally represented in each scenario-level group.
+2. **Unsigned AODV baseline** — 11 unique physical conditions × 10 repetitions = 110 runs.
+3. **Supplementary high-bandwidth AODV** — ECDSA, ML-DSA-44, ML-DSA-65 and unsigned AODV × 3 repetitions = 12 runs, 50 Mbps channel and concurrent PingApp + UDP traffic.
+4. **Security validation** — 24 standalone ML-DSA-44 verifier cases and 24 synthetic negative-control cases.
 
 Never pool the 12 high-bandwidth simulations into the 390-run main statistical dataset.
 
-## Important documentary inconsistencies / reconstruction assumptions
+## Documentary inconsistencies and decisions
 
-- The latest dissertation Appendix B contains `network = AODVNetwork`; an archived WSL run failed with “Network 'AODVNetwork' not found.” The same session then corrected it to `network = inet.examples.aodv.AODVNetwork`, which is the value used in this package.
-- The latest dissertation consistently specifies OMNeT++ 6.3.0 and INET 4.6.0. The archived terminal log records an earlier 6.0.1 test session. This package targets the dissertation's final 6.3.0/4.6.0 environment.
-- The high-bandwidth experiment is described in the latest dissertation's methods and Appendix D.3 as 4 configurations × 3 repetitions = 12 runs. A parameter table reports 9 despite listing four cryptographic configurations and three repetitions (which mathematically gives 12). The 12-run design is used here. The separate reported metric summary is preserved under `reference_results/`; it is not raw per-repetition data.
-- Table 4.7 in the latest dissertation reports a 50 Mbps results summary for unsigned AODV, ECDSA, ML-DSA-44 and ML-DSA-65; those published aggregate values are preserved under `reference_results/`. They are not reconstructed from raw `.sca` files.
-- The unsigned baseline is described as 11 conditions: Scenario A has four node-density levels, Scenario B has five mobility levels, and Scenario C has two traffic levels. The precise two traffic levels are not explicitly recoverable from Appendix C.5. This reconstruction provisionally uses 1 and 8 packets/s (the endpoints of the main traffic range), clearly labels those two configurations `PROVISIONAL`, and must be checked against original `.ini` files or raw outputs before a faithful rerun.
-- The final dissertation's Appendix A includes excerpts, not complete INET source files. Complete original `Aodv.cc`, `Aodv.h`, `Aodv.ned`, and `SimpleEpEnergyStorage` diffs are not available in the supplied documents. This package therefore contains the cryptographic wrappers and packet definition, plus an explicit AODV integration guide; it does not claim to be a byte-for-byte recovery of the lost INET fork.
-- The latest dissertation's Appendix D.2 section is a heading without the unsigned result rows in the uploaded DOCX. Do not synthesize those unsigned results.
+- The AODV example's NED package is inet.examples.aodv. An archived session first tried network = AODVNetwork, which failed with “Network 'AODVNetwork' not found”; the session then succeeded with network = inet.examples.aodv.AODVNetwork. The fully qualified form is used throughout.
+- The final dissertation specifies OMNeT++ 6.3.0 and INET 4.6.0. An older archived terminal log reports OMNeT++ 6.0.1; that was an earlier test environment, not the final thesis target.
+- **Unsigned condition count**: Table 3.10 prints A4 + B5 + C2 = 11. Appendix D.2's actual unsigned result rows comprise A4 (25/50/75/100 nodes), B4 (0/5/15/20 m/s), and C3 (1/2/8 packets/s) = 11. The latter aligns with the reported condition rows and the 11-run total, and is used in simulations/unsigned_aodv.ini. The 10 m/s mobility and 4 packets/s traffic reference points are already covered by the 50-node density condition.
+- **High-bandwidth run count**: the methods and Appendix D.3 define four configurations × three repetitions = 12. A table contains an inconsistent “9 runs” statement by counting the three signed algorithms but excluding the unsigned baseline; this reconstruction uses the four-configuration, 12-run design.
+- **High-bandwidth measurement sources**: the archived scalar files show PingApp at AODVNetwork.host[0].app[0], UDP BasicApp at AODVNetwork.host[1].app[0], and UdpSink at AODVNetwork.host[49].app[0]. Therefore the high-bandwidth parser records UDP PDR and UDP payload throughput separately, while retaining PingApp RTT as the latency measure. The main experiment continues to use the 56-byte PingApp-derived PDR/throughput.
+- The manuscript's Appendix A shows code excerpts, not a complete INET fork. The overlay is therefore a reconstruction against the clean INET v4.6.0 source, not a byte-for-byte recovery of the lost WSL modifications.
+- The public key is carried in each packet. That does not establish identity authenticity; PKI/key trust binding remains outside the implemented scope described by the dissertation.
+- RREQ, RREP and RERR are signed; RREQ and RREP are verified at receivers. Incoming RERR verification remains unimplemented as recorded in the dissertation. RREP-ACK is not signed. Mutable hopCount and TTL fields are excluded from the canonical signed payload.
+- Reported aggregate tables under reference_results/ are preserved for audit/comparison only. They are not raw .sca files and are not injected into the fresh analysis.
 
-## Validation status
+## Reproduction status
 
-- Configuration count/integrity checks are automated with `scripts/validate_project.py`.
-- Python analysis scripts are syntax-checked and use explicit missing-value handling.
-- Cryptographic C++ wrappers have not been compiled in this environment because the OMNeT++/INET/liboqs/OpenSSL build tree is not present here.
-- A full simulation run has not been executed. The supplied raw result directories are intentionally empty; no synthetic `.sca` files or fabricated results are included.
+The repository includes the INET source overlay, an installer that applies it before compiling INET, smoke and complete-campaign runners, the 24-case security programs, extraction, aggregation, energy reconciliation, baseline comparison and figure generation.
+
+A full execution is only considered complete after scripts/verify_campaign_outputs.py confirms 390 + 110 + 12 scalar files and normally completed logs. Until that check passes on an OMNeT++ 6.3.0 / INET 4.6.0 runtime, no newly reproduced simulation result should be claimed. The current chat environment does not itself expose an Ubuntu/OMNeT++ simulator runtime; GitHub Actions and WSL/Codespaces provide the execution environment.
