@@ -1,0 +1,35 @@
+name: Full MPhil thesis experiment reproduction
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  full-thesis-campaign:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    env:
+      JOBS: "2"
+      OMNETPP_HEADLESS: "1"
+    steps:
+      - name: Check out research project
+        uses: actions/checkout@v4
+
+      - name: Provision pinned simulation and cryptographic toolchain
+        run: bash scripts/provision_ubuntu_24_04.sh
+
+      - name: Execute full 512-run thesis campaign and regenerate analysis
+        run: bash scripts/run_full_thesis_experiment.sh
+
+      - name: Upload raw results and regenerated outputs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pqc-manet-full-thesis-reproduction
+          path: |
+            results/
+          if-no-files-found: warn
+          compression-level: 2
+          retention-days: 90
