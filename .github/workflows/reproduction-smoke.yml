@@ -1,0 +1,46 @@
+name: PQC-MANET INET build and smoke test
+
+on:
+  push:
+    branches: [reproduction/full-thesis-reproduction]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    env:
+      JOBS: "2"
+      OMNETPP_HEADLESS: "1"
+    steps:
+      - name: Check out research project
+        uses: actions/checkout@v4
+
+      - name: Provision pinned OMNeT++ / INET / liboqs / OpenSSL stack
+        run: bash scripts/provision_ubuntu_24_04.sh
+
+      - name: Validate full configuration matrix
+        run: |
+          source scripts/activate_lab.sh
+          python3 scripts/validate_project.py
+
+      - name: Run crypto, security and AODV end-to-end smoke tests
+        run: bash scripts/run_aodv_smoke.sh
+
+      - name: Upload smoke-test evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pqc-manet-smoke-evidence
+          path: |
+            results/**/*.sca
+            results/**/*.log
+            results/security/**/*.csv
+            results/security/**/*.log
+          if-no-files-found: warn
+          retention-days: 14
