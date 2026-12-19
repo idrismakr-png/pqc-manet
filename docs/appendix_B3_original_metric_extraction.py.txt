@@ -1,0 +1,96 @@
+#!/usr/bin/env python3
+"""Extract per-repetition metrics from all 390 .sca files."""
+import os, re
+import pandas as pd
+RESULTS_DIR = os.path.expanduser("~/pqc-manet/results")
+OUT = os.path.expanduser("~/pqc-manet/results/analysis")
+os.makedirs(OUT, exist_ok=True)
+SIM_TIME = 300.0
+def parse_one_sca(path):
+    """Parse a single .sca file (1 repetition) into a metrics dict."""
+    m = {}
+    energies = []
+    rrq = rrp = rre = 0
+    sign_cnt = ver_cnt = 0
+    sign_us = ver_us = 0.0
+    with open(path, errors="ignore") as f:
+        for line in f:
+            line = line.rstrip()
+            g = re.match(r'scalar\s+(\S+)\s+"Pings sent"\s+([\d.]+)', line)
+            if g: m["pings_sent"] = float(g.group(2)); continue
+            g = re.match(r'scalar\s+(\S+)\s+pingRxSeq:count\s+([\d.]+)', line)
+            if g: m["pings_received"] = float(g.group(2)); continue
+            g = re.match(r'scalar\s+(\S+)\s+rttMeanMs\s+([\d.]+)', line)
+            if g: m["rtt_mean_ms"] = float(g.group(2)); continue
+            g = re.match(r'scalar\s+(\S+)\s+residualEnergyCapacity:last\s+([\d.]+)', line)
+            if g: energies.append(float(g.group(2))); continue
+            g = re.match(r'scalar\s+\S+\s+routing\.totalRreqSent\s+(\d+)', line)
+            if g: rrq += int(g.group(1)); continue
+            g = re.match(r'scalar\s+\S+\s+routing\.totalRrepSent\s+(\d+)', line)
+            if g: rrp += int(g.group(1)); continue
+            g = re.match(r'scalar\s+\S+\s+routing\.totalRerrSent\s+(\d+)', line)
+            if g: rre += int(g.group(1)); continue
+            g = re.match(r'scalar\s+\S+\s+pqc\.totalSignCount\s+(\d+)', line)
+            if g: sign_cnt += int(g.group(1)); continue
+            g = re.match(r'scalar\s+\S+\s+pqc\.totalVerifyCount\s+(\d+)', line)
+            if g: ver_cnt += int(g.group(1)); continue
+            g = re.match(r'scalar\s+\S+\s+pqc\.totalSignTimeUs\s+([\d.]+)', line)
+            if g: sign_us += float(g.group(1)); continue
+            g = re.match(r'scalar\s+\S+\s+pqc\.totalVerifyTimeUs\s+([\d.]+)', line)
+            if g: ver_us += float(g.group(1)); continue
+    if energies:
+        m["avg_residual_energy"] = sum(energies) / len(energies)
+    m["routing_total_rreq"] = rrq
+    m["routing_total_rrep"] = rrp
+    m["routing_total_rerr"] = rre
+    m["routing_total_control"] = rrq + rrp + rre
+    m["pqc_sign_count"] = sign_cnt
+    m["pqc_verify_count"] = ver_cnt
+    m["pqc_sign_us"] = sign_us
+    m["pqc_verify_us"] = ver_us
+    # Per-repetition derived metrics
+    ps = m.get("pings_sent", 0)
+    pr = m.get("pings_received", 0)
+    if ps > 0:
+        m["PDR_pct"] = 100.0 * pr / ps
+        m["throughput_bps"] = (pr * 56.0 * 8.0) / SIM_TIME
+    if m.get("avg_residual_energy") is not None:
+        m["avg_energy_consumed"] = 100.0 - m["avg_residual_energy"]
+    if pr > 0:
+        m["routing_overhead_ratio"] = m["routing_total_control"] / pr
+    if sign_cnt > 0:
+        m["pqc_avg_sign_us"] = sign_us / sign_cnt
+    if ver_cnt > 0:
+        m["pqc_avg_verify_us"] = ver_us / ver_cnt
+    return m
+# Walk every config directory
+rows = []
+for config in sorted(os.listdir(RESULTS_DIR)):
+    cdir = os.path.join(RESULTS_DIR, config)
+    if not os.path.isdir(cdir) or not config.startswith("Scenario"):
+        continue
+    parts = config.split("_")
+    scenario, level, crypto = parts[0], parts[1], parts[2]
+    for fname in sorted(os.listdir(cdir)):
+        m = re.match(rf'{config}_rep(\d+)\.sca$', fname)
+        if not m:
+            continue
+        rep = int(m.group(1))
+        path = os.path.join(cdir, fname)
+        metrics = parse_one_sca(path)
+        metrics["config"] = config
+        metrics["scenario"] = scenario
+        metrics["level"] = level
+        metrics["crypto"] = crypto
+        metrics["rep"] = rep
+        rows.append(metrics)
+df = pd.DataFrame(rows)
+out_csv = os.path.join(OUT, "summary_390.csv")
+df.to_csv(out_csv, index=False)
+print(f"Wrote {len(df)} rows to {out_csv}")
+print(f"Expected: 390 rows (39 configs x 10 reps)")
+print(f"Actual:   {len(df)} rows")
+print(f"Configs:  {df['config'].nunique()}")
+print(f"Reps per config (min/max): "
+      f"{df.groupby('config').size().min()}/"
+      f"{df.groupby('config').size().max()}")

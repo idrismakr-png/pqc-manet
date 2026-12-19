@@ -1,0 +1,39 @@
+#!/usr/bin/env python3
+"""Compute per-configuration means and 95% CIs from the 390-row dataset."""
+import os
+import pandas as pd
+import numpy as np
+from scipy import stats
+IN = os.path.expanduser("~/pqc-manet/results/analysis/summary_390.csv")
+OUT = os.path.expanduser("~/pqc-manet/results/analysis")
+df = pd.read_csv(IN)
+
+METRICS = ["PDR_pct", "rtt_mean_ms", "throughput_bps",
+           "avg_energy_consumed", "routing_overhead_ratio",
+           "pqc_avg_sign_us", "pqc_avg_verify_us"]
+def ci95(vals):
+    vals = np.asarray(vals, dtype=float)
+    n = len(vals)
+    if n < 2:
+        return (np.nan, np.nan, np.nan)
+    mean = vals.mean()
+    sem = vals.std(ddof=1) / np.sqrt(n)
+    t_crit = stats.t.ppf(0.975, df=n-1)
+    return (mean, mean - t_crit * sem, mean + t_crit * sem)
+rows = []
+for config, sub in df.groupby("config"):
+    r = {"config": config, "n": len(sub),
+         "scenario": sub["scenario"].iloc[0],
+         "level": sub["level"].iloc[0],
+         "crypto": sub["crypto"].iloc[0]}
+    for m in METRICS:
+        mean, lo, hi = ci95(sub[m].values)
+        r[m + "_mean"] = round(mean, 4)
+        r[m + "_sd"]   = round(sub[m].std(ddof=1), 4)
+        r[m + "_lo"]   = round(lo, 4)
+        r[m + "_hi"]   = round(hi, 4)
+    rows.append(r)
+summary = pd.DataFrame(rows)
+out_csv = os.path.join(OUT, "summary_means_ci.csv")
+summary.to_csv(out_csv, index=False)
+print(f"Wrote {len(summary)} config rows to {out_csv}")

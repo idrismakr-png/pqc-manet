@@ -1,0 +1,106 @@
+#!/usr/bin/env bash
+# Reproducible toolchain for the latest PQC-MANET dissertation.
+# Intended for Ubuntu 24.04 LTS under WSL2 or GitHub Codespaces.
+set -euo pipefail
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+JOBS="${JOBS:-4}"
+OMNETPP_ROOT="${OMNETPP_ROOT:-$HOME/omnetpp-6.3.0}"
+INET_ROOT="${INET_ROOT:-$HOME/inet-4.6.0}"
+OPENSSL_PREFIX="${OPENSSL_PREFIX:-$HOME/.local/openssl-3.0.13}"
+OQS_PREFIX="${OQS_PREFIX:-$HOME/.local/liboqs-0.11.0}"
+BUILD_ROOT="${BUILD_ROOT:-$HOME/.cache/pqc-manet-build}"
+OMNETPP_HEADLESS="${OMNETPP_HEADLESS:-0}"
+
+if [[ ! -f /etc/os-release ]]; then echo "Cannot identify Linux distribution." >&2; exit 2; fi
+# shellcheck disable=SC1091
+source /etc/os-release
+if [[ "${ID:-}" != ubuntu || "${VERSION_ID:-}" != "24.04" ]]; then
+  echo "This setup targets Ubuntu 24.04 LTS; detected ${PRETTY_NAME:-unknown}." >&2
+  echo "Use a clean Ubuntu 24.04 WSL distro or Ubuntu 24.04 Codespace." >&2
+  exit 2
+fi
+command -v sudo >/dev/null 2>&1 || { echo "sudo is required." >&2; exit 2; }
+
+sudo apt-get update
+sudo DEBIAN_FRONTEND=noninteractive apt-get install -y \
+  build-essential gcc g++ make cmake ninja-build pkg-config ccache clang lld gdb lldb \
+  bison flex perl sed gawk python3 python3-pip python3-venv python3-dev \
+  git curl wget ca-certificates tar xz-utils unzip patch \
+  libxml2-dev zlib1g-dev doxygen graphviz xdg-utils libdw-dev \
+  qt6-base-dev qt6-base-dev-tools qmake6 libqt6svg6 qt6-wayland libwebkit2gtk-4.1-0 \
+  libopenscenegraph-dev libgl1-mesa-dev libglu1-mesa-dev \
+  libreadline-dev libncurses-dev libpcap-dev libzstd-dev
+sudo apt-get clean
+mkdir -p "$BUILD_ROOT" "$HOME/.local"
+
+# OpenSSL 3.0.13 is installed privately; it does not replace Ubuntu's system TLS library.
+if [[ ! -x "$OPENSSL_PREFIX/bin/openssl" ]] || ! "$OPENSSL_PREFIX/bin/openssl" version | grep -q 'OpenSSL 3.0.13'; then
+  mkdir -p "$BUILD_ROOT/openssl" && cd "$BUILD_ROOT/openssl"
+  curl -fL --retry 3 -o openssl-3.0.13.tar.gz https://www.openssl.org/source/openssl-3.0.13.tar.gz
+  echo "88525753f79d3bec27d2fa7c66aa0b92b3aa9498dafd93d7cfa4b3780cdae313  openssl-3.0.13.tar.gz" | sha256sum -c -
+  rm -rf openssl-3.0.13 && tar -xzf openssl-3.0.13.tar.gz && cd openssl-3.0.13
+  ./Configure --prefix="$OPENSSL_PREFIX" --openssldir="$OPENSSL_PREFIX/ssl" shared zlib
+  make -j"$JOBS" && make install_sw
+fi
+
+# liboqs 0.11.0 is pinned because this is the version recorded by the dissertation.
+if [[ ! -f "$OQS_PREFIX/include/oqs/oqs.h" ]]; then
+  if [[ ! -d "$BUILD_ROOT/liboqs-0.11.0/.git" ]]; then
+    rm -rf "$BUILD_ROOT/liboqs-0.11.0"
+    git clone --depth 1 --branch 0.11.0 https://github.com/open-quantum-safe/liboqs.git "$BUILD_ROOT/liboqs-0.11.0"
+  fi
+  cmake -S "$BUILD_ROOT/liboqs-0.11.0" -B "$BUILD_ROOT/liboqs-0.11.0/build" -GNinja \
+    -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$OQS_PREFIX" \
+    -DBUILD_SHARED_LIBS=ON -DOQS_USE_OPENSSL=ON -DOPENSSL_ROOT_DIR="$OPENSSL_PREFIX"
+  cmake --build "$BUILD_ROOT/liboqs-0.11.0/build" --parallel "$JOBS"
+  cmake --install "$BUILD_ROOT/liboqs-0.11.0/build"
+fi
+
+# OMNeT++ 6.3.0 official x86_64 binary/source distribution, checksum-verified.
+if [[ ! -f "$OMNETPP_ROOT/setenv" ]]; then
+  mkdir -p "$BUILD_ROOT/omnetpp" && cd "$BUILD_ROOT/omnetpp"
+  curl -fL --retry 3 -o omnetpp-6.3.0-linux-x86_64.tgz \
+    https://github.com/omnetpp/omnetpp/releases/download/omnetpp-6.3.0/omnetpp-6.3.0-linux-x86_64.tgz
+  echo "86137d49f8fc2be2b14c451c7a7bdd9a727b5f233333b8013084e31ea0e62d88  omnetpp-6.3.0-linux-x86_64.tgz" | sha256sum -c -
+  tar -xzf omnetpp-6.3.0-linux-x86_64.tgz
+  extracted="$(find . -maxdepth 2 -type f -name install.sh -print -quit | xargs -r dirname)"
+  [[ -n "$extracted" ]] || { echo "Could not find OMNeT++ install.sh." >&2; exit 1; }
+  mkdir -p "$(dirname "$OMNETPP_ROOT")"
+  [[ "$extracted" == "$OMNETPP_ROOT" ]] || mv "$extracted" "$OMNETPP_ROOT"
+  cd "$OMNETPP_ROOT"
+  if [[ "$OMNETPP_HEADLESS" == "1" ]]; then ./install.sh -y --no-gui --no-3d; else ./install.sh -y; fi
+fi
+
+# INET 4.6.0 is the compatible framework version stated in the dissertation.
+if [[ ! -f "$INET_ROOT/src/inet/common/INETDefs.h" && ! -f "$INET_ROOT/src/inet/INETDefs.h" ]]; then
+  [[ ! -e "$INET_ROOT" ]] || { echo "INET_ROOT exists but is not a recognised INET source tree: $INET_ROOT" >&2; exit 2; }
+  git clone --depth 1 --branch v4.6.0 https://github.com/inet-framework/inet.git "$INET_ROOT"
+fi
+# Build upstream INET against this OMNeT++ installation.
+# shellcheck disable=SC1090
+source "$OMNETPP_ROOT/setenv" -q
+cd "$INET_ROOT"
+make makefiles
+make MODE=release -j"$JOBS"
+
+# Python dependencies for the analysis pipeline.
+python3 -m venv "$ROOT/.venv"
+"$ROOT/.venv/bin/python" -m pip install --upgrade pip
+"$ROOT/.venv/bin/python" -m pip install -r "$ROOT/requirements-analysis.txt"
+
+cat <<EOF
+Provisioning completed.
+  OMNeT++ : $OMNETPP_ROOT (6.3.0)
+  INET    : $INET_ROOT (4.6.0)
+  OpenSSL : $OPENSSL_PREFIX (3.0.13)
+  liboqs  : $OQS_PREFIX (0.11.0)
+
+Next:
+  cd "$ROOT"
+  source scripts/activate_lab.sh
+  ./scripts/check_environment.sh
+
+Note: upstream INET has been built. The research-specific AODV, packet-message and
+energy-storage modifications still need to be integrated from patches/ and the
+published excerpts before the research scenario runners can execute successfully.
+EOF

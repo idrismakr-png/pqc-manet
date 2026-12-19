@@ -1,0 +1,2 @@
+D.3 Performance and Energy Results Under the 50 Mbps Channel Capacity
+The results represent the arithmetic means of three independent simulation repetitions for each of the four configurations, producing twelve simulation runs. Standard deviations were calculated from the three repetitions. No inferential statistic

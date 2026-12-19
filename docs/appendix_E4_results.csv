@@ -1,0 +1,25 @@
+test_id,test_name,algorithm,signature_bytes,public_key_bytes,expected_verification,actual_verification,test_pass,notes
+S1a,Fresh valid RREQ,synthetic-control,2420,1312,ACCEPTED,ACCEPTED,true,no freshness logic in synthetic verifier
+S1b,Replayed RREQ,synthetic-control,2420,1312,REJECTED,ACCEPTED,false,synthetic verifier has no freshness mechanism; accepts replay
+S2a,destAddr tampered,synthetic-control,2420,1312,REJECTED,REJECTED,true,message-hash check detects payload change
+S2b,originatorAddr tampered,synthetic-control,2420,1312,REJECTED,REJECTED,true,message-hash check detects payload change
+S2c,rreqId tampered,synthetic-control,2420,1312,REJECTED,REJECTED,true,message-hash check detects payload change
+S2d,originatorSeqNum tampered,synthetic-control,2420,1312,REJECTED,REJECTED,true,message-hash check detects payload change
+S3,Public key substitution,synthetic-control,2420,1312,REJECTED,REJECTED,true,rejects because attacker signature prefix does not match reference; no actual key binding performed
+S4,Unauthorized signer,synthetic-control,2420,1312,REJECTED,REJECTED,true,rejects because attacker signature prefix does not match reference; no authorization logic present
+S5a,Last byte bit-flip,synthetic-control,2420,1312,REJECTED,ACCEPTED,false,last byte lies outside the checked prefix
+S5b,Oversized padded,synthetic-control,2420,1312,REJECTED,ACCEPTED,false,prefix check ignores trailing bytes
+S5c,All zero bytes,synthetic-control,2420,1312,REJECTED,REJECTED,true,prefix mismatch
+S5d,All 0xFF bytes,synthetic-control,2420,1312,REJECTED,REJECTED,true,prefix mismatch
+S6a,hopCount mutation (mutable field),synthetic-control,2420,1312,ACCEPTED,ACCEPTED,true,hopCount excluded from signed payload by design
+S6b,Signature tampered in transit,synthetic-control,2420,1312,REJECTED,ACCEPTED,false,trailing bytes are not checked by prefix-only verifier
+T1,Baseline valid,synthetic-control,2420,1312,ACCEPTED,ACCEPTED,true,
+T2,Message bit flip,synthetic-control,2420,1312,REJECTED,REJECTED,true,message-hash check detects change
+T3,Signature bit flip,synthetic-control,2420,1312,REJECTED,ACCEPTED,false,"bit flip at index 1210, just outside checked prefix"
+T4,Truncate 10%,synthetic-control,2420,1312,REJECTED,ACCEPTED,false,prefix intact; trailing bytes not checked
+T5,Truncate 25%,synthetic-control,2420,1312,REJECTED,ACCEPTED,false,prefix intact; trailing bytes not checked
+T6,Truncate 50%,synthetic-control,2420,1312,REJECTED,ACCEPTED,false,exactly at compressed-length threshold
+T7,Byte swap,synthetic-control,2420,1312,REJECTED,REJECTED,true,swap occurs inside checked prefix
+T8,Signature from different message,synthetic-control,2420,1312,REJECTED,REJECTED,true,prefix of different-message signature does not match reference
+T9,Zero-padded truncated,synthetic-control,2420,1312,REJECTED,ACCEPTED,false,prefix intact; padding not checked
+T10,Wrong public key,synthetic-control,2420,1312,REJECTED,ACCEPTED,false,synthetic verifier ignores the public key argument entirely

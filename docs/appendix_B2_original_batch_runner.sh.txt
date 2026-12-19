@@ -1,0 +1,48 @@
+# #!/bin/bash
+# MANET-PQC Batch Runner v2 - per-repetition output
+# Runs all 39 configs x 10 repetitions.
+# Produces 390 separate .sca files (one per repetition).
+source ~/pqc-manet/omnetpp-6.0/setenv
+source ~/pqc-manet/inet/setenv
+PROJ_ROOT="$HOME/pqc-manet"
+EXAMPLE_DIR="$PROJ_ROOT/inet/examples/aodv"
+RESULTS_DIR="$PROJ_ROOT/results"
+INET_BIN="$PROJ_ROOT/inet/bin/inet"
+INI_FILE="scenarios.ini"
+REPS=10
+CONFIGS=$(grep -oP '^\[Config \K[^\]]+' "$PROJ_ROOT/simulations/$INI_FILE")
+TOTAL=$(echo "$CONFIGS" | wc -l)
+TOTAL_RUNS=$((TOTAL * REPS))
+echo "Total configs: $TOTAL"
+echo "Reps per config: $REPS"
+echo "Total runs: $TOTAL_RUNS"
+RUN_NUM=0
+START_TIME=$(date +%s)
+for CONFIG in $CONFIGS; do
+    CONFIG_DIR="$RESULTS_DIR/$CONFIG"
+    mkdir -p "$CONFIG_DIR"
+    for REP in $(seq 1 $REPS); do
+        RUN_NUM=$((RUN_NUM + 1))
+        ELAPSED=$(( $(date +%s) - START_TIME ))
+        echo "[$RUN_NUM/$TOTAL_RUNS] ($ELAPSED s) $CONFIG rep $REP"
+        # Skip if this repetition has already been completed
+        if [ -f "$CONFIG_DIR/${CONFIG}_rep${REP}.sca" ]; then
+            echo "  skipped"
+            continue
+        fi
+        cd "$EXAMPLE_DIR"
+        "$INET_BIN" -u Cmdenv -c "$CONFIG" -f "$INI_FILE" \
+            --cmdenv-express-mode=true \
+            --repeat=1 \
+            --seed-set=$REP \
+            --output-scalar-file="$CONFIG_DIR/${CONFIG}_rep${REP}.sca" \
+            > "$CONFIG_DIR/${CONFIG}_rep${REP}.log" 2>&1
+        if [ $? -eq 0 ]; then
+            echo "  done"
+        else
+            echo "  FAILED"
+        fi
+    done
+done
+TOTAL_TIME=$(( $(date +%s) - START_TIME ))
+echo "All done in ${TOTAL_TIME} seconds"

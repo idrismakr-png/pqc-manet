@@ -1,0 +1,29 @@
+{
+  "platform": "Ubuntu 24.04 LTS (WSL2 or GitHub Codespaces)",
+  "omnetpp": {
+    "version": "6.3.0",
+    "archive": "omnetpp-6.3.0-linux-x86_64.tgz",
+    "url": "https://github.com/omnetpp/omnetpp/releases/download/omnetpp-6.3.0/omnetpp-6.3.0-linux-x86_64.tgz",
+    "sha256": "86137d49f8fc2be2b14c451c7a7bdd9a727b5f233333b8013084e31ea0e62d88"
+  },
+  "inet": {
+    "version": "4.6.0",
+    "repository": "https://github.com/inet-framework/inet.git",
+    "tag": "v4.6.0"
+  },
+  "liboqs": {
+    "version": "0.11.0",
+    "repository": "https://github.com/open-quantum-safe/liboqs.git",
+    "tag": "0.11.0"
+  },
+  "openssl": {
+    "version": "3.0.13",
+    "archive": "openssl-3.0.13.tar.gz",
+    "url": "https://www.openssl.org/source/openssl-3.0.13.tar.gz",
+    "sha256": "88525753f79d3bec27d2fa7c66aa0b92b3aa9498dafd93d7cfa4b3780cdae313"
+  },
+  "notes": [
+    "Versions are pinned for manuscript reproduction, not production recommendations.",
+    "The dissertation does not specify an Ubuntu release; Ubuntu 24.04 LTS is selected as the current supported host baseline."
+  ]
+}

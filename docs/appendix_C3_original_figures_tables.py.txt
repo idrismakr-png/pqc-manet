@@ -1,0 +1,156 @@
+#!/usr/bin/env python3
+"""Regenerate all figures and CSVs from the corrected 390-run dataset."""
+import os
+import pandas as pd
+import numpy as np
+from scipy import stats
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+IN_390 = os.path.expanduser("~/pqc-manet/results/analysis/summary_390.csv")
+OUT_LOCAL = os.path.expanduser("~/pqc-manet/results/analysis")
+WIN_FIG = ("/mnt/d/Idris/Desktop/PG ABU/MPhil/2026/1st Semester Lectures/"
+           "COEN 899  M.Sc RESEARCH THESIS/Research Work/Lab Work/Figures")
+WIN_CSV = ("/mnt/d/Idris/Desktop/PG ABU/MPhil/2026/1st Semester Lectures/"
+           "COEN 899  M.Sc RESEARCH THESIS/Research Work/Lab Work/Analysis")
+os.makedirs(OUT_LOCAL, exist_ok=True)
+os.makedirs(WIN_FIG, exist_ok=True)
+os.makedirs(WIN_CSV, exist_ok=True)
+
+df = pd.read_csv(IN_390)
+df["crypto"] = df["crypto"].replace({"ECDSA": "ECDSA",
+                                     "Dilithium2": "ML-DSA-44",
+                                     "Dilithium3": "ML-DSA-65"})
+COLORS = {"ECDSA": "#1f77b4", "ML-DSA-44": "#2ca02c", "ML-DSA-65": "#d62728"}
+MARKERS = {"ECDSA": "o", "ML-DSA-44": "s", "ML-DSA-65": "^"}
+CRYPTOS = ["ECDSA", "ML-DSA-44", "ML-DSA-65"]
+
+METRICS = ["PDR_pct", "rtt_mean_ms", "throughput_bps",
+           "avg_energy_consumed", "routing_overhead_ratio",
+           "pqc_avg_sign_us", "pqc_avg_verify_us"]
+def ci95(vals):
+    vals = np.asarray(vals, dtype=float)
+    n = len(vals)
+    if n < 2:
+        return np.nan, np.nan, np.nan
+    m = vals.mean()
+    s = vals.std(ddof=1)
+    se = s / np.sqrt(n)
+    t = stats.t.ppf(0.975, df=n-1)
+    return m, m - t*se, m + t*se
+# 1. Per-config summary
+rows = []
+for config, sub in df.groupby("config"):
+    r = {"config": config, "n": len(sub),
+         "scenario": sub["scenario"].iloc[0],
+         "level": sub["level"].iloc[0],
+         "crypto": sub["crypto"].iloc[0]}
+    for m in METRICS:
+        mean, lo, hi = ci95(sub[m].values)
+        r[m+"_mean"] = round(mean, 4)
+        r[m+"_sd"]   = round(sub[m].std(ddof=1), 4)
+        r[m+"_lo"]   = round(lo, 4)
+        r[m+"_hi"]   = round(hi, 4)
+    rows.append(r)
+per_config = pd.DataFrame(rows)
+per_config.to_csv(f"{OUT_LOCAL}/summary_means_ci.csv", index=False)
+per_config.to_csv(f"{WIN_CSV}/summary_means_ci.csv", index=False)
+print(f"Wrote {len(per_config)} config rows")
+# 2. Per-scenario tables
+for scen in ["ScenarioA", "ScenarioB", "ScenarioC"]:
+    sub = per_config[per_config["scenario"] == scen].copy()
+    sub = sub.sort_values(["level", "crypto"])
+    sub.to_csv(f"{OUT_LOCAL}/table_{scen}.csv", index=False)
+    sub.to_csv(f"{WIN_CSV}/table_{scen}.csv", index=False)
+    print(f"Wrote table_{scen}.csv")
+# 3. Overall per-crypto
+overall_rows = []
+for crypto in CRYPTOS:
+    sub = per_config[per_config["crypto"] == crypto]
+    r = {"crypto": crypto, "n_configs": len(sub)}
+    for m in METRICS:
+        vals = sub[m+"_mean"].values
+        mean, lo, hi = ci95(vals)
+        r[m+"_mean"] = round(mean, 4)
+        r[m+"_sd"]   = round(vals.std(ddof=1), 4)
+        r[m+"_lo"]   = round(lo, 4)
+        r[m+"_hi"]   = round(hi, 4)
+    overall_rows.append(r)
+overall = pd.DataFrame(overall_rows)
+overall.to_csv(f"{OUT_LOCAL}/table_overall.csv", index=False)
+overall.to_csv(f"{WIN_CSV}/table_overall.csv", index=False)
+print("Wrote table_overall.csv")
+# 4. Paired t-tests (n=13)
+pairs = [("ECDSA", "ML-DSA-44"),
+         ("ECDSA", "ML-DSA-65"),
+         ("ML-DSA-44", "ML-DSA-65")]
+t_rows = []
+for ca, cb in pairs:
+    a = per_config[per_config["crypto"] == ca].sort_values(
+        ["scenario", "level"]).reset_index(drop=True)
+    b = per_config[per_config["crypto"] == cb].sort_values(
+        ["scenario", "level"]).reset_index(drop=True)
+    for m in METRICS:
+        va = a[m+"_mean"].values.astype(float)
+        vb = b[m+"_mean"].values.astype(float)
+        t, p = stats.ttest_rel(va, vb)
+        t_rows.append({
+            "comparison": f"{ca} vs {cb}",
+            "metric": m,
+            "n_pairs": len(va),
+            "mean_A": round(va.mean(), 4),
+            "mean_B": round(vb.mean(), 4),
+            "mean_diff": round((va-vb).mean(), 4),
+            "t_stat": round(t, 4),
+            "p_value": round(p, 6),
+            "significant_p05": bool(p < 0.05),
+        })
+ttests = pd.DataFrame(t_rows)
+ttests.to_csv(f"{OUT_LOCAL}/table_ttests.csv", index=False)
+ttests.to_csv(f"{WIN_CSV}/table_ttests.csv", index=False)
+print("Wrote table_ttests.csv")
+# 5. Line figures with 95% CI error bars
+def plot_metric_vs_level(scen, xvals, xlabel, metric, ylabel, fname, title):
+    sub = per_config[per_config["scenario"] == scen].copy()
+    sub["x"] = sub["level"].astype(int)
+    fig, ax = plt.subplots(figsize=(8, 5))
+    for c in CRYPTOS:
+        s = sub[sub["crypto"] == c].sort_values("x")
+        y = s[metric+"_mean"].values
+        lo = s[metric+"_lo"].values
+        hi = s[metric+"_hi"].values
+        yerr = np.vstack([y-lo, hi-y])
+        ax.errorbar(s["x"], y, yerr=yerr,
+                    marker=MARKERS[c], color=COLORS[c],
+                    label=c, linewidth=2, markersize=8, capsize=5)
+    ax.set_xlabel(xlabel, fontsize=12)
+    ax.set_ylabel(ylabel, fontsize=12)
+    ax.set_title(title, fontsize=13)
+    ax.grid(True, alpha=0.3)
+    ax.legend(fontsize=10)
+    plt.tight_layout()
+    plt.savefig(f"{OUT_LOCAL}/{fname}", dpi=200)
+    plt.savefig(f"{WIN_FIG}/{fname}", dpi=200)
+    plt.close()
+    print(f"Wrote {fname}")
+plot_metric_vs_level("ScenarioA", [25, 50, 75, 100],
+    "Number of nodes", "PDR_pct", "PDR (%)",
+    "fig1_pdr_vs_density.png", "PDR vs Node Density")
+plot_metric_vs_level("ScenarioB", [0, 5, 10, 15, 20],
+    "Mobility speed (m/s)", "PDR_pct", "PDR (%)",
+    "fig2_pdr_vs_mobility.png", "PDR vs Mobility Speed")
+plot_metric_vs_level("ScenarioC", [1, 2, 4, 8],
+    "Traffic load (pkt/s)", "PDR_pct", "PDR (%)",
+    "fig3_pdr_vs_traffic.png", "PDR vs Traffic Load")
+plot_metric_vs_level("ScenarioA", [25, 50, 75, 100],
+    "Number of nodes", "rtt_mean_ms", "E2E delay (ms)",
+    "fig4_delay_vs_density.png", "E2E Delay vs Node Density")
+plot_metric_vs_level("ScenarioA", [25, 50, 75, 100],
+    "Number of nodes", "avg_energy_consumed", "Energy (J)",
+    "fig5_energy_vs_density.png", "Energy vs Node Density")
+plot_metric_vs_level("ScenarioA", [25, 50, 75, 100],
+    "Number of nodes", "throughput_bps", "Throughput (bps)",
+    "fig6_throughput_vs_density.png", "Throughput vs Node Density")
+plot_metric_vs_level("ScenarioA", [25, 50, 75, 100],
+    "Number of nodes", "routing_overhead_ratio", "Routing overhead",
+"fig7_routing_overhead_vs_density.png", "Routing Overhead vs Node Density")

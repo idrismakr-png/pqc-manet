@@ -1,0 +1,25 @@
+test_id,test_name,algorithm,signature_bytes,public_key_bytes,expected_verification,actual_verification,test_pass,notes
+S1a,Fresh valid RREQ,ML-DSA-44,2420,1312,ACCEPTED,ACCEPTED,true,sig valid + seq fresh
+S1b,Replayed RREQ,ML-DSA-44,2420,1312,REJECTED,REJECTED,true,sig valid but seq stale (freshness mechanism)
+S2a,destAddr tampered,ML-DSA-44,2420,1312,REJECTED,REJECTED,true,
+S2b,originatorAddr tampered,ML-DSA-44,2420,1312,REJECTED,REJECTED,true,
+S2c,rreqId tampered,ML-DSA-44,2420,1312,REJECTED,REJECTED,true,
+S2d,originatorSeqNum tampered,ML-DSA-44,2420,1312,REJECTED,REJECTED,true,
+S3,Public key substitution,ML-DSA-44,2420,1312,REJECTED,REJECTED,true,"signature by attacker key, verified against sender key"
+S4,Unauthorized signer,ML-DSA-44,2420,1312,REJECTED,REJECTED,true,signature key does not match sender public key
+S5a,Last byte bit-flip,ML-DSA-44,2420,1312,REJECTED,REJECTED,true,
+S5b,Oversized padded,ML-DSA-44,2420,1312,REJECTED,REJECTED,true,
+S5c,All zero bytes,ML-DSA-44,2420,1312,REJECTED,REJECTED,true,
+S5d,All 0xFF bytes,ML-DSA-44,2420,1312,REJECTED,REJECTED,true,
+S6a,hopCount mutation (mutable field),ML-DSA-44,2420,1312,ACCEPTED,ACCEPTED,true,Verifier accepts because hopCount is excluded from signed payload; this does not prove that omitting it is safe against routing attacks
+S6b,Signature tampered in transit,ML-DSA-44,2420,1312,REJECTED,REJECTED,true,
+T1,Baseline valid,ML-DSA-44,2420,1312,ACCEPTED,ACCEPTED,true,
+T2,Message bit flip,ML-DSA-44,2420,1312,REJECTED,REJECTED,true,
+T3,Signature bit flip,ML-DSA-44,2420,1312,REJECTED,REJECTED,true,
+T4,Truncate 10%,ML-DSA-44,2420,1312,REJECTED,REJECTED,true,
+T5,Truncate 25%,ML-DSA-44,2420,1312,REJECTED,REJECTED,true,
+T6,Truncate 50%,ML-DSA-44,2420,1312,REJECTED,REJECTED,true,
+T7,Byte swap,ML-DSA-44,2420,1312,REJECTED,REJECTED,true,
+T8,Signature from different message,ML-DSA-44,2420,1312,REJECTED,REJECTED,true,
+T9,Zero-padded truncated,ML-DSA-44,2420,1312,REJECTED,REJECTED,true,
+T10,Wrong public key,ML-DSA-44,2420,1312,REJECTED,REJECTED,true,

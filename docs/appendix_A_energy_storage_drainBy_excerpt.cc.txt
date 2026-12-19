@@ -1,0 +1,13 @@
+A.7  Energy Accounting Method Added to SimpleEpEnergyStorage
+ // Added to SimpleEpEnergyStorage.h (public section):
+virtual void drainBy(double amountJoules);
+
+// Added to SimpleEpEnergyStorage.cc:
+void SimpleEpEnergyStorage::drainBy(double amountJoules)
+{
+    Enter_Method("drainBy");
+    J newCapacity = getResidualEnergyCapacity() - J(amountJoules);
+    if (newCapacity < J(0))
+        newCapacity = J(0);
+    setResidualCapacity(newCapacity);
+}

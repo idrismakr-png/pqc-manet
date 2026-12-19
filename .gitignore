@@ -1,0 +1,19 @@
+# Simulation and build outputs
+results/**/*.sca
+results/**/*.vec
+results/**/*.vci
+results/**/*.log
+inet/out/
+inet/src/libINET.so
+*.o
+*.a
+*.so
+__pycache__/
+*.pyc
+# Local toolchain and third-party checkout
+.venv/
+inet/
+*.py[cod]
+
+# Simulation output (do not commit raw experiment output by default)
+results/**/raw/

@@ -1,0 +1,9 @@
+# PQC parameters
+**.pqcEnabled = false
+**.cryptoAlgorithm = "ECDSA"
+# Simulation control
+**.vector-recording = false
+**.scalar-recording = true
+sim-time-limit = 300s
+repeat = 10
+seed-set = ${runnumber}

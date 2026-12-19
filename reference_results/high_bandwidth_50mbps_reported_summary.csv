@@ -1,0 +1,6 @@
+Metric,Unsigned AODV,ECDSA,ML-DSA-44,ML-DSA-65
+PDR (%),78.68,86.68,81.93,56.45
+Mean RTT (ms),377.90,524.16,1372.39,2410.32
+Throughput (Kbps),25.781,28.404,26.845,18.498
+Routing overhead ratio,11.40,11.65,14.46,14.08
+Energy consumption (J/node),1.186,1.349,1.259,1.251

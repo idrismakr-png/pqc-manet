@@ -1,0 +1,226 @@
+{
+  "source_document": "Cureent_Idris_P25EGCP9003_performance and energy-aware PQC digital signature  for a secure rountting in MANET -v2.0.pdf - Copy(1).docx",
+  "file_count": 44,
+  "files": [
+    {
+      "path": ".gitignore",
+      "bytes": 161,
+      "sha256": "c7afc010efa22a7c6265d2cfaf783ace4ea9d66c8f6e4fc866effce33b741233"
+    },
+    {
+      "path": "CHANGELOG.md",
+      "bytes": 503,
+      "sha256": "a624ab05886340f9e869496aada1f771dd4ae8f63b1dcf41faa68f3e8aea2fd3"
+    },
+    {
+      "path": "README.md",
+      "bytes": 4024,
+      "sha256": "060f11fbb180320306b60a71ba4927a14f427cbcf5075d0d7826b3615d4b808f"
+    },
+    {
+      "path": "docs/RECONSTRUCTION_NOTES.md",
+      "bytes": 4144,
+      "sha256": "85b123cf7dabd4413954682a26f56e22c500f14614b3e67c559b9c90c2324294"
+    },
+    {
+      "path": "docs/appendix_A_AODV_sign_verify_excerpt.cc.txt",
+      "bytes": 1421,
+      "sha256": "4a9ce0c9880b68e1e4528d91d0979d8d5197e6275f5c447b0e9597a0e186a4bd"
+    },
+    {
+      "path": "docs/appendix_A_energy_storage_drainBy_excerpt.cc.txt",
+      "bytes": 449,
+      "sha256": "bac95de58f29f0a26f54db5828365009ed0511d1cd24357e5a8f6777abcb80b4"
+    },
+    {
+      "path": "docs/appendix_B2_original_batch_runner.sh.txt",
+      "bytes": 1644,
+      "sha256": "456574682ec46357c8c96b5cd29ca6b51f3bde13742a7605929d08b3598e3a43"
+    },
+    {
+      "path": "docs/appendix_B3_original_metric_extraction.py.txt",
+      "bytes": 4210,
+      "sha256": "f4581501567eb7789bce4b4de6de848aba08400534af3c79bdf8e1c758ac2f3b"
+    },
+    {
+      "path": "docs/appendix_B4_original_aggregation.py.txt",
+      "bytes": 1429,
+      "sha256": "7a77f7bfd21c6e3c26f45d0da088af499dcb8295f495876c59c06c0760ed8e3c"
+    },
+    {
+      "path": "docs/appendix_B5_original_figures_tables.py.txt",
+      "bytes": 11766,
+      "sha256": "5b3cf0d992ba74f589aa5a348e61e0c9683e2afe6fbb46e121328cecb017df3c"
+    },
+    {
+      "path": "docs/appendix_C1_original_extraction.py.txt",
+      "bytes": 4191,
+      "sha256": "2102d34eb02e207d203b2931a5b56da79e3f96ecdeeed50f088de44864ac0432"
+    },
+    {
+      "path": "docs/appendix_C2_original_aggregation.py.txt",
+      "bytes": 1430,
+      "sha256": "343d7ec9b120b6395b1bc8959622cc68d0e78958f33a010bba8aae7c4d2a2cda"
+    },
+    {
+      "path": "docs/appendix_C3_original_figures_tables.py.txt",
+      "bytes": 6593,
+      "sha256": "8616688b7cbd27fb9fbf44e39b14dd9c630a50e6d34317d92d1189bb9a9ba171"
+    },
+    {
+      "path": "docs/appendix_C4_crypto_energy_analysis_original.py.txt",
+      "bytes": 3208,
+      "sha256": "ef7e6e30e4cb22a9df9ad6b8beeae1b5b29d4ad87af6dbf4483abf9754855bab"
+    },
+    {
+      "path": "docs/appendix_C5_unsigned_baseline_original.txt",
+      "bytes": 202,
+      "sha256": "3271ba833a4bbc8eef0c50439fc03d40c458cb71b13374194d49f5ba35f598db"
+    },
+    {
+      "path": "docs/appendix_D1_authenticated_overall_results.csv",
+      "bytes": 1290,
+      "sha256": "084a0c3ec5b931c434b5279e8ba70718a0c3a5daa855d86f538ccde41ec10b50"
+    },
+    {
+      "path": "docs/appendix_D3_high_bandwidth_report_note.txt",
+      "bytes": 317,
+      "sha256": "5f48406b6c3b3127fbca2976fdd720fd929d2cea00e32922fa5f2b4cf2694ccf"
+    },
+    {
+      "path": "docs/appendix_E1_test_experiment_a.cpp",
+      "bytes": 19323,
+      "sha256": "33e4f6b8634e7d7b4efb322d6b3e12aec6484f637a89ba0b0b5159715cf6b969"
+    },
+    {
+      "path": "docs/appendix_E2_test_synthetic_control.cpp",
+      "bytes": 18920,
+      "sha256": "1ac6c9a0a720250ab945d3ea13fc5eebd11224a5b161d69f6e76196ad0eee98d"
+    },
+    {
+      "path": "docs/appendix_E3_results.csv",
+      "bytes": 2024,
+      "sha256": "4417a18b36f58adc21a9e49b98d53b804b9fd4f41689f58f8ab3d0d6fff6eb80"
+    },
+    {
+      "path": "docs/appendix_E4_results.csv",
+      "bytes": 2986,
+      "sha256": "b69908bc74b8c5082ad384ee70397a2752c0a72e4c132a185326a55e41dd8a1a"
+    },
+    {
+      "path": "patches/AodvControlPackets.msg",
+      "bytes": 2178,
+      "sha256": "5b213183fdc7209f2de9f3243ea4ba2b5231cbe73dfa7981639848bc6e04e71b"
+    },
+    {
+      "path": "patches/INET_AODV_INTEGRATION_GUIDE.md",
+      "bytes": 3142,
+      "sha256": "90c79915b2d2d7c1bbd092a0c23fb6659a314bd0205be5b91b556e1a7b478895"
+    },
+    {
+      "path": "reference_results/high_bandwidth_50mbps_reported_summary.csv",
+      "bytes": 268,
+      "sha256": "5653a306082c1962b72f737c365fc6cbf21f5765a2cdd653779c4ada956175a1"
+    },
+    {
+      "path": "requirements-analysis.txt",
+      "bytes": 52,
+      "sha256": "e41bf9ce9a5517258c149b2a13c9756b106031c8e0b9e6db46c53191fdbac165"
+    },
+    {
+      "path": "results/analysis/.gitkeep",
+      "bytes": 1,
+      "sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b"
+    },
+    {
+      "path": "results/high_bandwidth_50mbps/raw/.gitkeep",
+      "bytes": 1,
+      "sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b"
+    },
+    {
+      "path": "results/main_authenticated/raw/.gitkeep",
+      "bytes": 1,
+      "sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b"
+    },
+    {
+      "path": "results/unsigned_aodv/raw/.gitkeep",
+      "bytes": 1,
+      "sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b"
+    },
+    {
+      "path": "scripts/aggregate_main.py",
+      "bytes": 3062,
+      "sha256": "728f329bf2785bd002644c05cdc8fba608137c44c3b6f4c024a3b786ab1f4320"
+    },
+    {
+      "path": "scripts/analyze_high_bandwidth.py",
+      "bytes": 1326,
+      "sha256": "348281ffbffc20887cf9deebf9051a69ecfb7b3cb2407197b2e3d55883982d40"
+    },
+    {
+      "path": "scripts/extract_simulation_metrics.py",
+      "bytes": 5098,
+      "sha256": "a861b5d793b3a51ca05643d48cf403b951b9b2e4369ca222902be6b35e19dd75"
+    },
+    {
+      "path": "scripts/run_high_bandwidth_50mbps.sh",
+      "bytes": 1887,
+      "sha256": "dfdbb7edea912bd241932a3cae11815def63f3f78779752d6bc9b51174d56a5a"
+    },
+    {
+      "path": "scripts/run_main_authenticated.sh",
+      "bytes": 1873,
+      "sha256": "3117e8c38575c1ba2e45c16c46b7681b7e97af46629490bd341cb8ed3a4c387a"
+    },
+    {
+      "path": "scripts/run_unsigned_aodv.sh",
+      "bytes": 1872,
+      "sha256": "1cf866e425a13ee4923c807970e42e98be838d55b53c3dee1c1091461a7b7aca"
+    },
+    {
+      "path": "scripts/validate_project.py",
+      "bytes": 1032,
+      "sha256": "bb91575aa8369b8ac15bae4806566cff28e024ce6c519d51716ec505a107d0ea"
+    },
+    {
+      "path": "simulations/high_bandwidth_50mbps.ini",
+      "bytes": 2701,
+      "sha256": "0c96dff60735141cfada3bb0da6e13bef12f51a844479358a4b7a01a7ee3bcd0"
+    },
+    {
+      "path": "simulations/scenarios.ini",
+      "bytes": 7821,
+      "sha256": "885f6a8779feb7a133dd8c4b1922feb5baba0fd8d61aec1a6b40778c173cad07"
+    },
+    {
+      "path": "simulations/unsigned_aodv.ini",
+      "bytes": 4842,
+      "sha256": "58aa04902e27df9dcdc1080aab80aa9b141b1b9c92fc617da3a76daca0942d1a"
+    },
+    {
+      "path": "src/DilithiumScheme.cpp",
+      "bytes": 2904,
+      "sha256": "3a0561540b503aeb1722d09cb0c030cb0259ae3dcee6695ca00e0cb4815358b0"
+    },
+    {
+      "path": "src/DilithiumScheme.h",
+      "bytes": 1104,
+      "sha256": "5deac6b13c58fe7ea06f22b346655b2cd4288ab06148b0f2f47b20ab813b9953"
+    },
+    {
+      "path": "src/ECDSAScheme.cpp",
+      "bytes": 3958,
+      "sha256": "c65b186edcfec70cdb4a9d6b5b1716342f9ec23eceda6b325e7926ad5be4aff1"
+    },
+    {
+      "path": "src/ECDSAScheme.h",
+      "bytes": 1106,
+      "sha256": "bcabe0ee61a40e9747fdec911e01e803a904f909234ea34101af7f90b31bd9a0"
+    },
+    {
+      "path": "src/ISignatureScheme.h",
+      "bytes": 1495,
+      "sha256": "57667bd2d4de9110abbd52920b4cd53519407a8e0620d0be71a5fdcc72d98f3a"
+    }
+  ]
+}

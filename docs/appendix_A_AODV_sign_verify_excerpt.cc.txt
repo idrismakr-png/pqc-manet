@@ -1,0 +1,40 @@
+void Aodv::signOutgoingPacket(const Ptr<AodvControlPacket>& pkt)
+{
+    // Guard: don't re-sign an already-signed packet.
+    if (pkt->getSignatureArraySize() > 0)
+        return;
+
+    auto payload = serializeAodvMessage(pkt);
+    auto signature = crypto_->sign(payload);
+
+    pkt->setSignatureArraySize(signature.size());
+    for (size_t i = 0; i < signature.size(); ++i)
+        pkt->setSignature(i, signature[i]);
+    pkt->setSignTimeUs(crypto_->lastSignTimeUs());
+
+    pkt->setPublicKeyArraySize(myPublicKey_.size());
+    for (size_t i = 0; i < myPublicKey_.size(); ++i)
+        pkt->setPublicKey(i, myPublicKey_[i]);
+
+    size_t cryptoBytes = signature.size() + myPublicKey_.size();
+    pkt->setChunkLength(pkt->getChunkLength() + B(cryptoBytes));
+
+    // Energy accounting and counter update omitted for brevity
+}
+A.6  Verification (called from handleRREQ and handleRREP)
+// Incoming RREQ signature verification
+void Aodv::handleRREQ(const Ptr<Rreq>& rreq, ...) {
+    if (!verifyIncomingPacket(rreq)) {
+        EV_WARN << "PQC: RREQ failed signature verification, dropping" << endl;
+        return;
+    }
+    // ... process verified RREQ ...
+}
+// Incoming RREP signature verification
+void Aodv::handleRREP(const Ptr<Rrep>& rrep, ...) {
+    if (!verifyIncomingPacket(rrep)) {
+        EV_WARN << "PQC: RREP failed signature verification, dropping" << endl;
+        return;
+    }
+    // ... process verified RREP ...
+}
