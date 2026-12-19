@@ -60,7 +60,9 @@ void deserializePqcExtension(MemoryInputStream& stream, const Ptr<AodvControlPac
         return;
     }
     const uint32_t signatureSize = stream.readUint32Be();
-    if (signatureSize == 0 || stream.getRemainingLength().get<B>() < signatureSize + 4) {
+    const auto remainingAfterSignatureLength = stream.getRemainingLength().get<B>();
+    if (signatureSize == 0 || remainingAfterSignatureLength < 4 ||
+        signatureSize > remainingAfterSignatureLength - 4) {
         failAndSkipRemainder();
         return;
     }
@@ -78,6 +80,10 @@ void deserializePqcExtension(MemoryInputStream& stream, const Ptr<AodvControlPac
     pkt->setPublicKeyArraySize(publicKeySize);
     for (uint32_t i = 0; i < publicKeySize; ++i)
         pkt->setPublicKey(i, stream.readByte());
+
+    // The extension occupies the entire remaining datagram payload.
+    if (stream.getRemainingLength() != b(0))
+        failAndSkipRemainder();
 }
 
 } // namespace
