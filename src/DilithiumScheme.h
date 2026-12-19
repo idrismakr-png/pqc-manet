@@ -26,4 +26,4 @@ private:
     double lastSignUs_;
     double lastVerifyUs_;
 };
-#endif // DILITHIUMSCHEME_H
+#endif
