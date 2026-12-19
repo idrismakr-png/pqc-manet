@@ -1,0 +1,49 @@
+name: Expand PQC-MANET source bundle
+
+on:
+  push:
+    paths:
+      - ".github/workflows/expand-bundle.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  expand:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out bootstrap repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Reassemble and verify source archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/pqc-manet-bundle
+          cat bootstrap/bundle.tar.xz.b64.part* > /tmp/pqc-manet-bundle/archive.tar.xz.b64
+          base64 --decode /tmp/pqc-manet-bundle/archive.tar.xz.b64 > /tmp/pqc-manet-bundle/archive.tar.xz
+          xz --test /tmp/pqc-manet-bundle/archive.tar.xz
+          tar -tJf /tmp/pqc-manet-bundle/archive.tar.xz >/dev/null
+
+      - name: Expand project files
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/pqc-manet-bundle/source
+          tar -xJf /tmp/pqc-manet-bundle/archive.tar.xz -C /tmp/pqc-manet-bundle/source
+          cp -a /tmp/pqc-manet-bundle/source/. .
+          rm -rf bootstrap
+
+      - name: Commit expanded project tree
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if ! git diff --cached --quiet; then
+            git commit -m "Expand reproducible PQC-MANET research lab source bundle"
+            git push origin HEAD:main
+          fi
