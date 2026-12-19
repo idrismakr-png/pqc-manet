@@ -81,6 +81,9 @@ void deserializePqcExtension(MemoryInputStream& stream, const Ptr<AodvControlPac
     for (uint32_t i = 0; i < publicKeySize; ++i)
         pkt->setPublicKey(i, stream.readByte());
 
+    // Restore the base AODV chunk length plus the two framing words and arrays.
+    pkt->setChunkLength(pkt->getChunkLength() + B(8 + signatureSize + publicKeySize));
+
     // The extension occupies the entire remaining datagram payload.
     if (stream.getRemainingLength() != b(0))
         failAndSkipRemainder();
