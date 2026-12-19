@@ -34,6 +34,11 @@ for label, body in [("authenticated", main_ini), ("unsigned", unsigned_ini), ("h
     assert "**.energyStorage.nominalCapacity = 100 J" in body, f"{label}: 100 J budget missing"
     assert "**.energyManagement.nodeShutdownCapacity = 0J" in body, f"{label}: zero shutdown threshold missing"
     assert '**.wlan[*].radio.energyConsumer.typename = "StateBasedEpEnergyConsumer"' in body, f"{label}: radio-state energy consumer missing"
+    assert '**.wlan[*].radio.typename = "GenericRadio"' in body, f"{label}: INET 4.6 GenericRadio type missing"
+    assert '**.wlan[*].radio.signalAnalogRepresentation = "unitDisk"' in body, f"{label}: unit-disk signal representation missing"
+    assert "**.wlan[*].radio.transmitter.analogModel.communicationRange = 250m" in body, f"{label}: 250 m communication range missing"
+    assert "**.wlan[*].radio.transmitter.communicationRange" not in body, f"{label}: invalid legacy radio range path"
+    assert '"UnitDiskRadio"' not in body, f"{label}: non-existent UnitDiskRadio NED type"
     for parameter, value in {
         "offPowerConsumption":"0mW",
         "sleepPowerConsumption":"1mW",
@@ -61,6 +66,6 @@ print("PASS: authenticated AODV = 39 configs x 10 reps = 390 runs")
 print("PASS: unsigned AODV = 11 Appendix D.2 conditions x 10 reps = 110 runs")
 print("PASS: 50 Mbps experiment = 4 configs x 3 reps = 12 runs")
 print("PASS: 300 s duration, 100 J initial budget, 0 J shutdown, Table 4.5 radio-state power draws")
-print("PASS: 2 Mbps and 50 Mbps channels; radio consumer attached to WLAN radio")
+print("PASS: 2 Mbps and 50 Mbps channels; INET 4.6 GenericRadio/unitDisk and radio consumer wiring")
 print("NOTE: Table 3.10 workload arithmetic and Appendix D.2 condition rows differ;")
 print("      configuration set follows the 11 conditions actually tabulated in Appendix D.2.")
