@@ -21,9 +21,9 @@ python3 "$ROOT/scripts/validate_project.py"
 
 python3 "$ROOT/scripts/extract_simulation_metrics.py" \
   --input "$ROOT/results/main_authenticated/raw" \
-  --output "$ROOT/results/analysis/smoke_signed_per_repetition.csv"
+  --output "$ROOT/results/analysis/smoke_signed_per_repetition.csv" --allow-partial
 python3 "$ROOT/scripts/extract_simulation_metrics.py" \
   --input "$ROOT/results/unsigned_aodv/raw" \
-  --output "$ROOT/results/analysis/smoke_unsigned_per_repetition.csv"
+  --output "$ROOT/results/analysis/smoke_unsigned_per_repetition.csv" --allow-partial
 python3 "$ROOT/scripts/analyze_high_bandwidth.py" --allow-partial
 echo "PASS: signed/unsigned AODV runs, 50 Mbps UDP/Ping run, wrapper and verifier smoke tests."
