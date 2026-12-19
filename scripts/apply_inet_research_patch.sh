@@ -29,6 +29,8 @@ cp -f "$OVERLAY/src/inet/routing/aodv/Aodv.cc" "$INET_ROOT/src/inet/routing/aodv
 cp -f "$OVERLAY/src/inet/routing/aodv/Aodv.h" "$INET_ROOT/src/inet/routing/aodv/Aodv.h"
 cp -f "$OVERLAY/src/inet/routing/aodv/Aodv.ned" "$INET_ROOT/src/inet/routing/aodv/Aodv.ned"
 cp -f "$OVERLAY/src/inet/routing/aodv/AodvControlPackets.msg" "$INET_ROOT/src/inet/routing/aodv/AodvControlPackets.msg"
+cp -f "$OVERLAY/src/inet/routing/aodv/AodvControlPacketsSerializer.cc" "$INET_ROOT/src/inet/routing/aodv/AodvControlPacketsSerializer.cc"
+cp -f "$OVERLAY/src/inet/routing/aodv/AodvControlPacketsSerializer.h" "$INET_ROOT/src/inet/routing/aodv/AodvControlPacketsSerializer.h"
 cp -f "$OVERLAY/src/inet/power/storage/SimpleEpEnergyStorage.h" "$INET_ROOT/src/inet/power/storage/SimpleEpEnergyStorage.h"
 cp -f "$OVERLAY/src/inet/power/storage/SimpleEpEnergyStorage.cc" "$INET_ROOT/src/inet/power/storage/SimpleEpEnergyStorage.cc"
 
