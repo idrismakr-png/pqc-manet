@@ -22,14 +22,18 @@ fi
 command -v sudo >/dev/null 2>&1 || { echo "sudo is required." >&2; exit 2; }
 
 sudo apt-get update
-sudo DEBIAN_FRONTEND=noninteractive apt-get install -y \
-  build-essential gcc g++ make cmake ninja-build pkg-config ccache clang lld gdb lldb \
-  bison flex perl sed gawk python3 python3-pip python3-venv python3-dev \
-  git curl wget ca-certificates tar xz-utils unzip patch \
-  libxml2-dev zlib1g-dev doxygen graphviz xdg-utils libdw-dev \
-  qt6-base-dev qt6-base-dev-tools qmake6 libqt6svg6 qt6-wayland libwebkit2gtk-4.1-0 \
-  libopenscenegraph-dev libgl1-mesa-dev libglu1-mesa-dev \
+PACKAGES=(
+  build-essential gcc g++ make cmake ninja-build pkg-config ccache clang lld gdb lldb
+  bison flex perl sed gawk python3 python3-pip python3-venv python3-dev
+  git curl wget ca-certificates tar xz-utils unzip patch
+  libxml2-dev zlib1g-dev doxygen graphviz xdg-utils libdw-dev
   libreadline-dev libncurses-dev libpcap-dev libzstd-dev
+)
+if [[ "$OMNETPP_HEADLESS" != "1" ]]; then
+  PACKAGES+=(qt6-base-dev qt6-base-dev-tools qmake6 libqt6svg6 qt6-wayland
+             libwebkit2gtk-4.1-0 libopenscenegraph-dev libgl1-mesa-dev libglu1-mesa-dev)
+fi
+sudo DEBIAN_FRONTEND=noninteractive apt-get install -y "${PACKAGES[@]}"
 sudo apt-get clean
 mkdir -p "$BUILD_ROOT" "$HOME/.local"
 
