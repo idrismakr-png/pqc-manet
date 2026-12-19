@@ -36,7 +36,7 @@ void serializePqcExtension(MemoryOutputStream& stream, const Ptr<const AodvContr
     // The dissertation defines packet overhead as signature bytes + public-key
     // bytes, with no extra length fields. The receiver infers the split from
     // the supported scheme encodings: ML-DSA-44 (2420+1312), ML-DSA-65
-    // (3309+1952), or ECDSA secp256k1 (DER signature 68..72 + 65-byte key).
+    // (3309+1952), or ECDSA secp256k1 (DER signature 8..72 + 65-byte key).
     for (size_t i = 0; i < signatureSize; ++i)
         stream.writeByte(pkt->getSignature(i));
     for (size_t i = 0; i < publicKeySize; ++i)
@@ -62,7 +62,7 @@ void deserializePqcExtension(MemoryInputStream& stream, const Ptr<AodvControlPac
     else if (extensionSize == 3309 + 1952) {
         signatureSize = 3309; publicKeySize = 1952; // ML-DSA-65
     }
-    else if (extensionSize >= 68 + 65 && extensionSize <= 72 + 65) {
+    else if (extensionSize >= 8 + 65 && extensionSize <= 72 + 65) {
         signatureSize = extensionSize - 65; publicKeySize = 65; // ECDSA DER + uncompressed key
     }
     else {
