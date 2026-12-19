@@ -81,16 +81,48 @@ def main():
     ap=argparse.ArgumentParser()
     ap.add_argument('--input', default='results/main_authenticated/raw')
     ap.add_argument('--output', default='results/analysis/main_per_repetition.csv')
+    ap.add_argument('--expected-runs', type=int, default=None,
+                    help='require this exact number of scalar files')
+    ap.add_argument('--allow-partial', action='store_true',
+                    help='allow a smoke-test subset while still validating every file')
     args=ap.parse_args()
     files=sorted(Path(args.input).rglob('*.sca'))
-    if not files: raise SystemExit(f'No .sca files found under {args.input}')
+    if not files:
+        raise SystemExit(f'No .sca files found under {args.input}')
+    if args.expected_runs is not None and len(files) != args.expected_runs and not args.allow_partial:
+        raise SystemExit(f'Expected {args.expected_runs} scalar files under {args.input}; found {len(files)}')
+
     rows=[]
     for f in files:
-        meta=metadata(f); metrics=parse_file(f)
+        meta=metadata(f)
+        metrics=parse_file(f)
+        if meta['scenario'] == 'Unknown':
+            raise SystemExit(f'{f}: cannot identify scenario/configuration')
+        if not math.isfinite(metrics['pings_sent']) or metrics['pings_sent'] <= 0:
+            raise SystemExit(f'{f}: missing/invalid PingApp "Pings sent" scalar')
+        if not math.isfinite(metrics['pings_received']):
+            raise SystemExit(f'{f}: missing PingApp pingRxSeq:count scalar')
+        if metrics['node_count_energy_samples'] <= 0 or not math.isfinite(metrics['avg_energy_consumed']):
+            raise SystemExit(f'{f}: missing residualEnergyCapacity:last samples')
+        if not (0.0 <= metrics['PDR_pct'] <= 100.0):
+            raise SystemExit(f'{f}: implausible PDR {metrics["PDR_pct"]}')
+        # RTT is undefined if no response was received; retain NaN rather than inventing zero.
+        if metrics['pings_received'] > 0 and not math.isfinite(metrics['rtt_mean_ms']):
+            raise SystemExit(f'{f}: PingApp received replies but rttMeanMs is missing')
         rep_m=re.search(r'_rep(\d+)', f.stem)
-        rows.append({'sca_file':str(f),**meta,'config':f.parent.name,'rep':int(rep_m.group(1)) if rep_m else '',**metrics})
-    out=Path(args.output); out.parent.mkdir(parents=True,exist_ok=True)
-    with out.open('w',newline='') as fp:
-        w=csv.DictWriter(fp,fieldnames=list(rows[0].keys())); w.writeheader(); w.writerows(rows)
+        rows.append({
+            'sca_file': str(f),
+            **meta,
+            'config': f.parent.name,
+            'rep': int(rep_m.group(1)) if rep_m else '',
+            **metrics
+        })
+
+    out=Path(args.output)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    with out.open('w', newline='') as fp:
+        writer=csv.DictWriter(fp, fieldnames=list(rows[0].keys()))
+        writer.writeheader()
+        writer.writerows(rows)
     print(f'Extracted {len(rows)} .sca files -> {out}')
 if __name__=='__main__': main()
