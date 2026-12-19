@@ -24,13 +24,19 @@ for config in "${CONFIGS[@]}"; do
   if [[ -n "$REP_FILTER" ]]; then start="$REP_FILTER"; end="$REP_FILTER"; fi
   for ((rep=start; rep<=end; rep++)); do
     out="$dir/${config}_rep${rep}.sca"
-    if [[ -s "$out" ]]; then echo "SKIP existing $out"; continue; fi
+    log="$dir/${config}_rep${rep}.log"
+    if [[ -s "$out" && -s "$log" ]] && tail -n 20 "$log" | grep -Fq 'End.' && ! grep -Fq '<!> Error:' "$log"; then
+      echo "SKIP verified $config rep=$rep"
+      continue
+    fi
+    rm -f "$out"
     echo "RUN $config rep=$rep/$REPS"
     (cd "$INET_ROOT/examples/aodv" && "$INET_ROOT/bin/inet" -u Cmdenv -c "$config" -f "$ROOT/$INI_FILE" \
       --cmdenv-express-mode=true --repeat=1 --seed-set="$rep" \
-      --output-scalar-file="$out" > "$dir/${config}_rep${rep}.log" 2>&1)
-    grep -q '<!> Error:' "$dir/${config}_rep${rep}.log" && { echo "Simulation error; inspect $dir/${config}_rep${rep}.log" >&2; exit 1; } || true
+      --output-scalar-file="$out" > "$log" 2>&1)
     [[ -s "$out" ]] || { echo "Missing scalar output $out" >&2; exit 1; }
+    tail -n 20 "$log" | grep -Fq 'End.' || { echo "Simulation did not finish normally; inspect $log" >&2; exit 1; }
+    ! grep -Fq '<!> Error:' "$log" || { echo "Simulation error; inspect $log" >&2; exit 1; }
   done
 done
 echo "All selected configurations/repetitions processed."
