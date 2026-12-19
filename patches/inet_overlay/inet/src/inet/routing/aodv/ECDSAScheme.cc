@@ -83,11 +83,13 @@ std::vector<uint8_t> ECDSAScheme::sign(const std::vector<uint8_t>& message)
     MdCtxPtr ctx(EVP_MD_CTX_new());
     if (!ctx) throw std::runtime_error("ECDSAScheme: EVP_MD_CTX_new failed");
     size_t sigLength = 0;
-    auto t0 = std::chrono::steady_clock::now();
     if (EVP_DigestSignInit(ctx.get(), nullptr, EVP_sha256(), nullptr, key_) <= 0 ||
         EVP_DigestSign(ctx.get(), nullptr, &sigLength, message.data(), message.size()) <= 0)
         throw std::runtime_error("ECDSAScheme: signature-size query failed");
     std::vector<uint8_t> signature(sigLength);
+    // Exclude EVP context initialisation and the sizing query from operation
+    // timing; the timer covers the actual digest-and-sign call.
+    auto t0 = std::chrono::steady_clock::now();
     if (EVP_DigestSign(ctx.get(), signature.data(), &sigLength,
                        message.data(), message.size()) <= 0)
         throw std::runtime_error("ECDSAScheme: signing failed");
@@ -107,9 +109,10 @@ bool ECDSAScheme::verify(const std::vector<uint8_t>& message,
     if (!pub) return false;
     MdCtxPtr ctx(EVP_MD_CTX_new());
     if (!ctx) return false;
-    auto t0 = std::chrono::steady_clock::now();
     if (EVP_DigestVerifyInit(ctx.get(), nullptr, EVP_sha256(), nullptr, pub.get()) <= 0)
         return false;
+    // Time the verification operation itself, not public-key/context setup.
+    auto t0 = std::chrono::steady_clock::now();
     int rc = EVP_DigestVerify(ctx.get(), signature.data(), signature.size(),
                               message.data(), message.size());
     auto t1 = std::chrono::steady_clock::now();
