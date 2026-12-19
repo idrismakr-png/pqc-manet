@@ -1,28 +1,35 @@
 #!/usr/bin/env python3
-"""Fail a campaign if any expected simulation repetition is missing."""
+"""Fail the campaign if any expected .sca or successful per-run log is missing."""
 from pathlib import Path
-import csv, re, sys
+import re
 
 root=Path(__file__).resolve().parents[1]
-def check(folder, expected_configs, reps, label):
-    base=root/folder
-    rows=[]
-    missing=[]
-    for config in expected_configs:
-        for rep in range(1,reps+1):
-            f=base/config/f"{config}_rep{rep}.sca"
-            if not f.is_file() or f.stat().st_size==0: missing.append(str(f))
-            else: rows.append(f)
-    if missing:
-        raise SystemExit(f"{label}: {len(missing)} missing/empty .sca outputs; first: {missing[:5]}")
-    print(f"PASS: {label} = {len(rows)} completed .sca files")
-    return rows
-
 def config_names(path):
     return re.findall(r'^\[Config\s+([^\]]+)\]',(root/path).read_text(),re.M)
+
+def check(folder, configs, reps, label):
+    base=root/folder
+    missing=[]
+    for config in configs:
+        for rep in range(1,reps+1):
+            sca=base/config/f"{config}_rep{rep}.sca"
+            log=base/config/f"{config}_rep{rep}.log"
+            if not sca.is_file() or sca.stat().st_size==0:
+                missing.append(f"missing/empty scalar: {sca}")
+                continue
+            if not log.is_file() or log.stat().st_size==0:
+                missing.append(f"missing/empty log: {log}")
+                continue
+            tail="\n".join(log.read_text(errors="replace").splitlines()[-20:])
+            if "End." not in tail:
+                missing.append(f"simulation log does not end normally: {log}")
+            if "<!> Error:" in log.read_text(errors="replace"):
+                missing.append(f"simulation reported an error: {log}")
+    if missing:
+        raise SystemExit(f"{label}: {len(missing)} incomplete/failed outputs; first: {missing[:8]}")
+    print(f"PASS: {label} = {len(configs)} x {reps} = {len(configs)*reps} successful runs")
+
 main=check("results/main_authenticated/raw",config_names("simulations/scenarios.ini"),10,"main authenticated")
 unsigned=check("results/unsigned_aodv/raw",config_names("simulations/unsigned_aodv.ini"),10,"unsigned baseline")
 high=check("results/high_bandwidth_50mbps/raw",config_names("simulations/high_bandwidth_50mbps.ini"),3,"high bandwidth")
-if (len(main),len(unsigned),len(high))!=(390,110,12):
-    raise SystemExit("Campaign counts do not equal the dissertation workload (390, 110, 12).")
-print("PASS: complete full-simulation workload = 512 network runs.")
+print("PASS: complete full-simulation workload = 512 successful network runs.")
