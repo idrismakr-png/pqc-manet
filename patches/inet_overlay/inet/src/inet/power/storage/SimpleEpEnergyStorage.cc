@@ -101,10 +101,9 @@ void SimpleEpEnergyStorage::drainBy(double amountJoules)
     if (!std::isfinite(amountJoules) || amountJoules <= 0)
         return;
 
-    // Bring continuous radio/CPU energy use up to the current simulation time
-    // before deducting the instantaneous cryptographic energy expenditure.
-    updateResidualCapacity();
-    J newResidualCapacity = residualCapacity - J(amountJoules);
+    // This getter advances the continuous radio-state model to the current
+    // simulation time before the instantaneous cryptographic energy debit.
+    J newResidualCapacity = getResidualEnergyCapacity() - J(amountJoules);
     if (newResidualCapacity < J(0))
         newResidualCapacity = J(0);
     setResidualCapacity(newResidualCapacity);
