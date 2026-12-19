@@ -68,6 +68,8 @@ if [[ ! -f "$OMNETPP_ROOT/setenv" ]]; then
   mkdir -p "$(dirname "$OMNETPP_ROOT")"
   [[ "$extracted" == "$OMNETPP_ROOT" ]] || mv "$extracted" "$OMNETPP_ROOT"
   cd "$OMNETPP_ROOT"
+  # Limit the upstream installer build to the same job count used by the lab.
+  sed -i 's/echo_run make -j16/echo_run make -j${JOBS:-4}/' install.sh
   if [[ "$OMNETPP_HEADLESS" == "1" ]]; then ./install.sh -y --no-gui --no-3d; else ./install.sh -y; fi
 fi
 
@@ -76,17 +78,17 @@ if [[ ! -f "$INET_ROOT/src/inet/common/INETDefs.h" && ! -f "$INET_ROOT/src/inet/
   [[ ! -e "$INET_ROOT" ]] || { echo "INET_ROOT exists but is not a recognised INET source tree: $INET_ROOT" >&2; exit 2; }
   git clone --depth 1 --branch v4.6.0 https://github.com/inet-framework/inet.git "$INET_ROOT"
 fi
-# Build upstream INET against this OMNeT++ installation.
-# shellcheck disable=SC1090
-source "$OMNETPP_ROOT/setenv" -q
-cd "$INET_ROOT"
-make makefiles
-make MODE=release -j"$JOBS"
-
-# Python dependencies for the analysis pipeline.
+# Create the project Python environment before the integration/build check.
 python3 -m venv "$ROOT/.venv"
 "$ROOT/.venv/bin/python" -m pip install --upgrade pip
 "$ROOT/.venv/bin/python" -m pip install -r "$ROOT/requirements-analysis.txt"
+
+# Apply the research AODV, packet-message and energy-storage changes and build
+# INET 4.6.0 in one step. This produces the executable needed by the runners.
+OMNETPP_ROOT="$OMNETPP_ROOT" INET_ROOT="$INET_ROOT" \
+OPENSSL_ROOT_DIR="$OPENSSL_PREFIX" OQS_ROOT="$OQS_PREFIX" JOBS="$JOBS" \
+  bash "$ROOT/scripts/apply_inet_research_patch.sh" --build
+
 
 cat <<EOF
 Provisioning completed.
@@ -99,8 +101,7 @@ Next:
   cd "$ROOT"
   source scripts/activate_lab.sh
   ./scripts/check_environment.sh
+  ./scripts/run_aodv_smoke.sh
 
-Note: upstream INET has been built. The research-specific AODV, packet-message and
-energy-storage modifications still need to be integrated from patches/ and the
-published excerpts before the research scenario runners can execute successfully.
+The installer applies the checked-in INET 4.6.0 research overlay before compiling INET.
 EOF
