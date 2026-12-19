@@ -11,6 +11,8 @@
 #include "inet/common/StringFormat.h"
 #include "inet/common/lifecycle/ModuleOperations.h"
 
+#include <cmath>
+
 namespace inet {
 
 namespace power {
