@@ -82,8 +82,17 @@ def main():
         algorithm={"MLDSA44":"ML-DSA-44","MLDSA65":"ML-DSA-65"}.get(key,key)
         rep=re.search(r"_rep(\d+)",f.stem)
         if not rep: continue
+        metrics=parse(f)
+        if metrics["energy_nodes_sampled"] != 50:
+            raise SystemExit(f"{f}: expected 50 final energy samples, found {metrics['energy_nodes_sampled']}")
+        if not math.isfinite(metrics["udp_pdr_pct"]) or not (0.0 <= metrics["udp_pdr_pct"] <= 100.0):
+            raise SystemExit(f"{f}: invalid UDP PDR")
+        if metrics["udp_received"] <= 0:
+            raise SystemExit(f"{f}: no UDP packets received")
+        if metrics["rtt_mean_ms"] is None or not math.isfinite(metrics["rtt_mean_ms"]):
+            raise SystemExit(f"{f}: PingApp RTT statistic is missing")
         rows.append({"sca_file":str(f),"configuration":f"HighBW50_{key}",
-                     "algorithm":algorithm,"rep":int(rep.group(1)),**parse(f)})
+                     "algorithm":algorithm,"rep":int(rep.group(1)),**metrics})
     expected={(k,r) for k in ("ECDSA","MLDSA44","MLDSA65","Unsigned") for r in (1,2,3)}
     observed={(x["configuration"].replace("HighBW50_",""),x["rep"]) for x in rows}
     missing=sorted(expected-observed)
