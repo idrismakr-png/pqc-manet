@@ -202,6 +202,10 @@ def main() -> None:
                 f"{path}: expected {expected_nodes} final energy samples, "
                 f"found {metrics['node_count_energy_samples']}"
             )
+        if metrics["avg_energy_consumed"] <= 0:
+            raise SystemExit(
+                f"{path}: no radio/crypto energy consumed; check the radio energySourceModule binding"
+            )
         if not 0.0 <= metrics["PDR_pct"] <= 100.0:
             raise SystemExit(f"{path}: implausible PDR {metrics['PDR_pct']}")
 
@@ -215,10 +219,14 @@ def main() -> None:
             ):
                 if not math.isfinite(metrics[field_name]):
                     raise SystemExit(f"{path}: authenticated run is missing {field_name}")
-            if metrics["pqc_sign_count"] <= 0 or metrics["pqc_verify_count"] <= 0:
-                raise SystemExit(f"{path}: authenticated run has no sign/verify operations")
-            if metrics["pqc_avg_sign_us"] <= 0 or metrics["pqc_avg_verify_us"] <= 0:
-                raise SystemExit(f"{path}: invalid mean sign/verify timing")
+            if metrics["pqc_sign_count"] <= 0:
+                raise SystemExit(f"{path}: authenticated run has no signing operations")
+            if metrics["pqc_avg_sign_us"] <= 0:
+                raise SystemExit(f"{path}: invalid mean signing time")
+            # Sparse seeds can legitimately receive no AODV control packet to verify.
+            # Keep that verification mean undefined instead of rejecting the run.
+            if metrics["pqc_verify_count"] > 0 and metrics["pqc_avg_verify_us"] <= 0:
+                raise SystemExit(f"{path}: invalid mean verification time")
 
         if metrics["pings_received"] > 0 and not math.isfinite(metrics["rtt_mean_ms"]):
             raise SystemExit(f"{path}: PingApp received replies but RTT statistics are missing")
