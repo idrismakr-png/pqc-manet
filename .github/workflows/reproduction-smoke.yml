@@ -5,6 +5,8 @@ on:
     branches: [reproduction/full-thesis-reproduction]
     paths:
       - ".github/workflows/reproduction-smoke.yml"
+      - "scripts/provision_ubuntu_24_04.sh"
+      - "scripts/apply_inet_research_patch.sh"
   workflow_dispatch:
 
 permissions:
