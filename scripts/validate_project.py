@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Verify manuscript-aligned scenario counts and core experimental parameters."""
 from pathlib import Path
+import os
 import re
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -119,6 +120,13 @@ assert '*.host[1].app[0].startTime = 5s' in high_ini
 assert '*.host[1].app[0].stopTime = 295s' in high_ini
 assert '*.host[49].app[0].localPort = 5000' in high_ini
 
+missing_exec = [
+    str(path.relative_to(ROOT))
+    for path in (ROOT / "scripts").glob("*.sh")
+    if not os.access(path, os.X_OK)
+]
+assert not missing_exec, f"Shell scripts must have executable Git mode: {missing_exec}"
+print("PASS: all shell scripts have executable Git mode")
 print("PASS: authenticated AODV = 39 configs x 10 reps = 390 runs")
 print("PASS: unsigned AODV = 11 Appendix D.2 conditions x 10 reps = 110 runs")
 print("PASS: 50 Mbps experiment = 4 configs x 3 reps = 12 runs")
