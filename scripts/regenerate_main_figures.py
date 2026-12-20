@@ -184,6 +184,7 @@ def one_overall_row(overall: pd.DataFrame, algorithm: str) -> pd.Series:
 
 
 def generate_figures(per: pd.DataFrame, overall: pd.DataFrame, output_dir: Path) -> None:
+    output_dir.mkdir(parents=True, exist_ok=True)
     # Figures 1-7: the seven Appendix C.3 line plots with 95% CIs.
     plot_specs = [
         ("ScenarioA", [25, 50, 75, 100], "Number of nodes",
@@ -331,6 +332,141 @@ def generate_figures(per: pd.DataFrame, overall: pd.DataFrame, output_dir: Path)
     print("Wrote fig4_20_multi_metric_tradeoff.png")
 
 
+
+def generate_high_bandwidth_figure(input_dir: Path, output_dir: Path) -> None:
+    """Rebuild Chapter Four Figure 4.15 from the separate fresh 50 Mbps dataset."""
+    summary_path = (
+        input_dir.parent / "high_bandwidth_50mbps" / "analysis"
+        / "highbw_summary_mean_sd.csv"
+    )
+    if not summary_path.is_file():
+        print("Skipped Figure 4.15: no 50 Mbps summary CSV is present")
+        return
+
+    frame = pd.read_csv(summary_path)
+    algorithms = ["Unsigned", "ECDSA", "ML-DSA-44", "ML-DSA-65"]
+    if set(frame["algorithm"].astype(str)) != set(algorithms) or len(frame) != 4:
+        print("Skipped Figure 4.15: 50 Mbps data is a partial smoke-test set, not 4 x 3 runs")
+        return
+    if not (frame["n_repetitions"].astype(int) == 3).all():
+        print("Skipped Figure 4.15: 50 Mbps data does not contain three repetitions per algorithm")
+        return
+
+    metrics = [
+        ("udp_pdr_pct", "PDR (%)"),
+        ("rtt_mean_ms", "Mean RTT (ms)"),
+        ("udp_throughput_kbps", "Throughput (kbps)"),
+        ("routing_overhead_ratio_per_delivered_udp_packet", "Routing overhead ratio"),
+        ("avg_energy_consumed_j_per_node", "Energy consumption (J/node)"),
+    ]
+    colors = {
+        "Unsigned": "#1f77b4",
+        "ECDSA": "#ff7f0e",
+        "ML-DSA-44": "#2ca02c",
+        "ML-DSA-65": "#d62728",
+    }
+    indexed = frame.set_index("algorithm")
+    x = np.arange(len(algorithms))
+    fig, axes = plt.subplots(2, 3, figsize=(12, 7))
+    axes_flat = axes.ravel()
+    for ax, (metric, label) in zip(axes_flat, metrics):
+        means = np.array([float(indexed.loc[a, f"{metric}_mean"]) for a in algorithms])
+        deviations = np.array([float(indexed.loc[a, f"{metric}_sd"]) for a in algorithms])
+        if not np.isfinite(means).all() or not np.isfinite(deviations).all():
+            raise SystemExit(f"Figure 4.15 contains non-finite summary values for {metric}")
+        if (deviations < 0).any():
+            raise SystemExit(f"Figure 4.15 contains a negative standard deviation for {metric}")
+        for index, algorithm in enumerate(algorithms):
+            ax.errorbar(
+                x[index], means[index], yerr=deviations[index],
+                fmt="o", color=colors[algorithm], capsize=4,
+                markersize=6, linewidth=1.5,
+            )
+        ax.set_xticks(x)
+        ax.set_xticklabels(["Unsigned", "ECDSA", "ML-DSA-44", "ML-DSA-65"], rotation=15)
+        ax.set_ylabel(label, fontsize=9)
+        ax.grid(True, alpha=0.25, axis="y")
+    axes_flat[-1].set_visible(False)
+    fig.suptitle(
+        "High-bandwidth experiment: network metrics at 10 m/s mobility "
+        "(50 Mbps; mean ± SD, n = 3)",
+        fontsize=12,
+    )
+    fig.tight_layout(rect=(0, 0, 1, 0.94))
+    output_dir.mkdir(parents=True, exist_ok=True)
+    fig.savefig(output_dir / "fig4_15_high_bandwidth_comparison.png", dpi=200)
+    plt.close(fig)
+    print("Wrote fig4_15_high_bandwidth_comparison.png")
+
+
+def generate_verifier_figure(input_dir: Path, output_dir: Path) -> None:
+    """Rebuild Chapter Four Figure 4.16 from the two Appendix E result CSVs."""
+    security_root = input_dir.parent / "security"
+    experiment_paths = [
+        security_root / "experiment_A" / "experiment_a_results.csv",
+        security_root / "experiment_B" / "experiment_b_results.csv",
+    ]
+    if not all(path.is_file() for path in experiment_paths):
+        print("Skipped Figure 4.16: Appendix E result CSVs are not present")
+        return
+
+    counts = []
+    for path in experiment_paths:
+        rows = pd.read_csv(path)
+        if len(rows) != 24 or "test_pass" not in rows.columns:
+            raise SystemExit(f"{path}: Figure 4.16 requires exactly 24 result cases")
+        passed = rows["test_pass"].astype(str).str.strip().str.lower().isin(
+            {"true", "1", "yes"}
+        )
+        counts.append((int(passed.sum()), int((~passed).sum())))
+
+    if counts != [(24, 0), (14, 10)]:
+        raise SystemExit(
+            f"Figure 4.16 expected Experiment A=(24,0), Experiment B=(14,10); got {counts}"
+        )
+
+    labels = ["Experiment A\n(ML-DSA-44)", "Experiment B\n(Synthetic Control)"]
+    matched = np.array([value[0] for value in counts])
+    diverged = np.array([value[1] for value in counts])
+    x = np.arange(2)
+    fig, ax = plt.subplots(figsize=(8, 5))
+    ax.bar(x, matched, label="Matched expected", color="#2ca02c")
+    ax.bar(x, diverged, bottom=matched, label="Diverged", color="#d62728")
+    for index in range(2):
+        ax.text(
+            x[index], matched[index] / 2, str(matched[index]),
+            ha="center", va="center", fontweight="bold",
+        )
+        if diverged[index]:
+            ax.text(
+                x[index], matched[index] + diverged[index] / 2, str(diverged[index]),
+                ha="center", va="center", color="white", fontweight="bold",
+            )
+        else:
+            ax.text(
+                x[index], matched[index] + 0.3, "0",
+                ha="center", va="bottom", fontweight="bold",
+            )
+    ax.set_xticks(x)
+    ax.set_xticklabels(labels)
+    ax.set_ylabel("Test cases")
+    ax.set_ylim(0, 26)
+    ax.set_title("Tamper resistance - Experiment A vs Experiment B")
+    ax.legend()
+    ax.grid(True, alpha=0.25, axis="y")
+    fig.tight_layout()
+    output_dir.mkdir(parents=True, exist_ok=True)
+    fig.savefig(output_dir / "fig4_16_tamper_resistance.png", dpi=200)
+    plt.close(fig)
+    print("Wrote fig4_16_tamper_resistance.png")
+
+
+def generate_supplementary_figures(input_dir: Path, output_dir: Path) -> None:
+    """Generate data-driven Chapter Four figures not included in Appendix C.3."""
+    generate_high_bandwidth_figure(input_dir, output_dir)
+    generate_verifier_figure(input_dir, output_dir)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--input-dir", default="results/analysis")
@@ -344,7 +480,8 @@ def main() -> None:
     per, overall, tests = load_inputs(input_dir)
     export_appendix_tables(per, overall, tests, input_dir)
     generate_figures(per, overall, output_dir)
-    print(f"Generated the 11 Appendix C.3 figures in {output_dir}")
+    generate_supplementary_figures(input_dir, output_dir)
+    print(f"Generated the 11 Appendix C.3 figures and available data-driven supplementary figures in {output_dir}")
     print(f"Generated Appendix C.3 tables in {input_dir}")
 
 

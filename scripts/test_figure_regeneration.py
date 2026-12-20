@@ -8,7 +8,7 @@ from pathlib import Path
 import pandas as pd
 
 from scripts.regenerate_main_figures import (
-    CRYPTOS, METRICS, export_appendix_tables, generate_figures, load_inputs,
+    CRYPTOS, METRICS, export_appendix_tables, generate_figures, generate_supplementary_figures, load_inputs,
 )
 
 
@@ -84,15 +84,47 @@ class FigureRegenerationTests(unittest.TestCase):
             self.assertEqual(len(pd.read_csv(root / "table_overall.csv")), 3)
             self.assertEqual(len(pd.read_csv(root / "table_ttests.csv")), 21)
 
+            # Chapter Four Figure 4.15 uses its separate four-algorithm, 3-repetition data.
+            highbw_dir = root / "high_bandwidth_50mbps" / "analysis"
+            highbw_dir.mkdir(parents=True)
+            highbw_metrics = [
+                "udp_pdr_pct", "rtt_mean_ms", "udp_throughput_kbps",
+                "routing_overhead_ratio_per_delivered_udp_packet",
+                "avg_energy_consumed_j_per_node",
+            ]
+            highbw_rows = []
+            for alg_index, algorithm in enumerate(("Unsigned", "ECDSA", "ML-DSA-44", "ML-DSA-65")):
+                row = {"algorithm": algorithm, "n_repetitions": 3}
+                for metric in highbw_metrics:
+                    row[f"{metric}_mean"] = 10.0 + alg_index
+                    row[f"{metric}_sd"] = 0.5
+                highbw_rows.append(row)
+            pd.DataFrame(highbw_rows).to_csv(highbw_dir / "highbw_summary_mean_sd.csv", index=False)
+
+            # Figure 4.16 is derived from the two Appendix E case-result CSVs.
+            for experiment, passed in (("experiment_A", 24), ("experiment_B", 14)):
+                security_dir = root / "security" / experiment
+                security_dir.mkdir(parents=True)
+                pd.DataFrame({
+                    "test_id": [f"T{i:02d}" for i in range(24)],
+                    "test_pass": [True] * passed + [False] * (24 - passed),
+                }).to_csv(
+                    security_dir / ("experiment_a_results.csv" if experiment == "experiment_A"
+                                    else "experiment_b_results.csv"),
+                    index=False,
+                )
+
             output = root / "figures"
             generate_figures(loaded_per, loaded_overall, output)
+            generate_supplementary_figures(root, output)
             expected = {
                 "fig1_pdr_vs_density.png", "fig2_pdr_vs_mobility.png",
                 "fig3_pdr_vs_traffic.png", "fig4_delay_vs_density.png",
                 "fig5_energy_vs_density.png", "fig6_throughput_vs_density.png",
                 "fig7_routing_overhead_vs_density.png", "fig8_crypto_timing.png",
                 "fig4_18_tradeoff_pdr.png", "fig4_19_pareto_pdr_delay.png",
-                "fig4_20_multi_metric_tradeoff.png",
+                "fig4_20_multi_metric_tradeoff.png", "fig4_15_high_bandwidth_comparison.png",
+                "fig4_16_tamper_resistance.png",
             }
             self.assertEqual({p.name for p in output.glob("*.png")}, expected)
             self.assertTrue(all((output / name).stat().st_size > 0 for name in expected))
