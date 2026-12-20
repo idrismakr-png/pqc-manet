@@ -43,3 +43,10 @@ For a clean, already provisioned toolchain, apply and build manually:
     bash scripts/apply_inet_research_patch.sh --build
 
 Then run scripts/run_aodv_smoke.sh before launching the 512-run campaign.
+
+
+## RREQ destination-sequence updates and signature replacement
+
+INET AODV may raise an RREQ's `destSeqNum` from the forwarding node's route table. Because this field is included in the authenticated payload, retaining the previous signature after changing it causes the next hop's verification to fail. The reproduction branch handles this by making the change on a forwarding copy, removing the prior signature/public-key extension only when the value changes, and allowing the normal outgoing send path to sign the modified copy with the forwarding node's key. If the field is unchanged, the previous signature is retained.
+
+This provides hop-by-hop re-authentication of the updated forwarding state; it does not preserve end-to-end origin authentication after a hop changes that state. Public-key authenticity/key-to-node binding remains outside this implementation's PKI scope. The correction changes signing counts, packet overhead, crypto energy and the security description compared with the submitted manuscript. Re-run the affected scenarios and revise the manuscript before treating new outputs as thesis reproduction results.
