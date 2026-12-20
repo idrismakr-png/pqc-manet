@@ -52,7 +52,9 @@ OPENSSL_LIBDIR="$OPENSSL_ROOT_DIR/lib"
 [[ -d "$OPENSSL_LIBDIR" ]] || { echo "OpenSSL library directory is missing." >&2; exit 2; }
 
 # Feed custom headers/libraries into INET's opp_makemake invocation.
-export EXTRA_MAKEMAKE_OPTIONS="-I$OQS_ROOT/include -I$OPENSSL_ROOT_DIR/include -L$OQS_LIBDIR -loqs -L$OPENSSL_LIBDIR -lcrypto -Wl,-rpath,$OQS_LIBDIR -Wl,-rpath,$OPENSSL_LIBDIR"
+# opp_makemake accepts -I/-L/-l directly but rejects raw -Wl options.
+# Runtime shared-library locations are supplied by scripts/activate_lab.sh.
+export EXTRA_MAKEMAKE_OPTIONS="-I$OQS_ROOT/include -I$OPENSSL_ROOT_DIR/include -L$OQS_LIBDIR -loqs -L$OPENSSL_LIBDIR -lcrypto"
 # OMNeT++'s setenv references optional shell variables (e.g. IN_NIX_SHELL).
 # Temporarily disable nounset while sourcing the upstream environment.
 set +u
