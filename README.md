@@ -81,14 +81,14 @@ For the 50 Mbps case, PDR and payload throughput are explicitly extracted from t
 
 ## Regenerated Chapter Four figures
 
-After the 512-run campaign and its output audit pass, `scripts/regenerate_main_figures.py` rebuilds 20 data-driven figures from the fresh analysis outputs:
+After the 512-run campaign and its output audit pass, `scripts/regenerate_main_figures.py` rebuilds 21 data-driven figures from the fresh analysis outputs:
 
 - Appendix C.3: 11 figures (`fig1` through `fig8`, plus the three security/PDR, Pareto and multi-metric trade-off plots).
-- Chapter Four: Figures 4.8–4.14 (four-scheme density, traffic and mobility comparisons), Figure 4.15 (the separate 50 Mbps experiment), and Figure 4.16 (the Appendix E verifier comparison).
+- Chapter Four: Figures 4.8–4.14 (four-scheme density, traffic and mobility comparisons), Figure 4.15 (the separate 50 Mbps experiment), Figure 4.16 (the Appendix E verifier comparison), and Figure 4.17 (the checked-prefix/tamper-position plot derived from Appendix E.2).
 
 The unsigned reference conditions for 10 m/s mobility and 4 packets/s traffic reuse the single 50-node unsigned reference condition; they are not counted as new unsigned simulations. Unsigned results remain separate from the signed paired statistical analysis.
 
-Figure 4.17 is not regenerated because the dissertation does not enumerate all eight tamper-position x-coordinates. The Chapter Four literature-comparison figures 4.18 and 4.19 are also not regenerated from simulation results. Appendix C.3 independently uses filenames containing `fig4_18` and `fig4_19`; these are retained as written in the appendix despite the List-of-Figures numbering conflict. See `docs/RECONSTRUCTION_NOTES.md`.
+The Chapter Four literature-comparison figures 4.18 and 4.19 are also not regenerated from simulation results. Appendix C.3 independently uses filenames containing `fig4_18` and `fig4_19`; these are retained as written in the appendix despite the List-of-Figures numbering conflict. See `docs/RECONSTRUCTION_NOTES.md`.
 
 The figure regression test uses synthetic data only to verify code paths, filenames and table exports. Synthetic fixtures are never used as simulation results or fed into thesis analysis.
 

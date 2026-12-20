@@ -129,10 +129,34 @@ class FigureRegenerationTests(unittest.TestCase):
             for experiment, passed in (("experiment_A", 24), ("experiment_B", 14)):
                 security_dir = results_root / "security" / experiment
                 security_dir.mkdir(parents=True)
-                pd.DataFrame({
-                    "test_id": [f"T{i:02d}" for i in range(24)],
-                    "test_pass": [True] * passed + [False] * (24 - passed),
-                }).to_csv(
+                if experiment == "experiment_A":
+                    security_rows = pd.DataFrame({
+                        "test_id": [f"A{i:02d}" for i in range(24)],
+                        "test_pass": [True] * 24,
+                    })
+                else:
+                    case_ids = [
+                        "S1a", "S1b", "S2a", "S2b", "S2c", "S2d", "S3", "S4",
+                        "S5a", "S5b", "S5c", "S5d", "S6a", "S6b",
+                        "T1", "T2", "T3", "T4", "T5", "T6", "T7", "T8", "T9", "T10",
+                    ]
+                    diverged = {"S1b", "S5a", "S5b", "S6b", "T3", "T4", "T5", "T6", "T9", "T10"}
+                    security_rows = pd.DataFrame({
+                        "test_id": case_ids,
+                        "signature_bytes": [2420] * 24,
+                        "expected_verification": [
+                            "REJECTED" if test_id in diverged else "ACCEPTED"
+                            for test_id in case_ids
+                        ],
+                        "actual_verification": [
+                            "ACCEPTED" if test_id in diverged else
+                            ("REJECTED" if test_id in {"S2a", "S2b", "S2c", "S2d", "S3", "S4", "S5c", "S5d", "T2", "T7", "T8"} else "ACCEPTED")
+                            for test_id in case_ids
+                        ],
+                        "test_pass": [test_id not in diverged for test_id in case_ids],
+                    })
+                    self.assertEqual(int(security_rows["test_pass"].sum()), passed)
+                security_rows.to_csv(
                     security_dir / ("experiment_a_results.csv" if experiment == "experiment_A"
                                     else "experiment_b_results.csv"),
                     index=False,
@@ -148,7 +172,7 @@ class FigureRegenerationTests(unittest.TestCase):
                 "fig7_routing_overhead_vs_density.png", "fig8_crypto_timing.png",
                 "fig4_18_tradeoff_pdr.png", "fig4_19_pareto_pdr_delay.png",
                 "fig4_20_multi_metric_tradeoff.png", "fig4_15_high_bandwidth_comparison.png",
-                "fig4_16_tamper_resistance.png",
+                "fig4_16_tamper_resistance.png", "fig4_17_checked_prefix_tamper_positions.png",
                 "fig4_8_node_density_comparison.png", "fig4_9_traffic_variation_comparison.png",
                 "fig4_10_energy_vs_mobility.png", "fig4_11_pdr_vs_mobility.png",
                 "fig4_12_routing_overhead_vs_mobility.png", "fig4_13_rtt_vs_mobility.png",

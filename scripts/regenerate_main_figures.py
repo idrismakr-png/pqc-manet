@@ -679,11 +679,114 @@ def generate_verifier_figure(input_dir: Path, output_dir: Path) -> None:
     print("Wrote fig4_16_tamper_resistance.png")
 
 
+
+def generate_tamper_positions_figure(input_dir: Path, output_dir: Path) -> None:
+    """Rebuild Chapter Four Figure 4.17 from the Appendix E.2 synthetic-control cases."""
+    csv_path = (
+        input_dir.parent / "security" / "experiment_B" / "experiment_b_results.csv"
+    )
+    if not csv_path.is_file():
+        print("Skipped Figure 4.17: Appendix E.2 synthetic-control results are not present")
+        return
+
+    cases = pd.read_csv(csv_path)
+    required = {
+        "test_id", "expected_verification", "actual_verification",
+        "signature_bytes", "test_pass",
+    }
+    missing = sorted(required - set(cases.columns))
+    if missing:
+        raise SystemExit(f"{csv_path}: missing fields required for Figure 4.17: {missing}")
+    if len(cases) != 24:
+        raise SystemExit(f"{csv_path}: Figure 4.17 requires all 24 Appendix E.2 cases")
+
+    # These eight operations are specified directly in Appendix E.2:
+    # S5a = final-byte flip; S5b = append 512 bytes; S6b = flip size-10;
+    # T3 = middle-byte flip; T4/T5/T6 = 10/25/50% truncation boundaries;
+    # T9 = zero-padding begins after the first 50% of the signature.
+    # Positions are zero-based byte indices, or the first byte beyond a
+    # retained/truncated prefix. They are not estimated from the printed plot.
+    tamper_positions = [
+        ("T3", 1210, "Bit flip at middle byte"),
+        ("T4", 2178, "10% truncation boundary"),
+        ("T5", 1815, "25% truncation boundary"),
+        ("T6", 1210, "50% truncation boundary"),
+        ("T9", 1210, "Zero-padding begins"),
+        ("S6b", 2410, "In-transit flip (size - 10)"),
+        ("S5a", 2419, "Final-byte flip"),
+        ("S5b", 2420, "512-byte extension begins"),
+    ]
+    indexed = cases.set_index(cases["test_id"].astype(str))
+    for test_id, position, description in tamper_positions:
+        if test_id not in indexed.index:
+            raise SystemExit(f"{csv_path}: missing Appendix E.2 tamper case {test_id}")
+        row = indexed.loc[test_id]
+        if isinstance(row, pd.DataFrame):
+            raise SystemExit(f"{csv_path}: duplicate Appendix E.2 test case {test_id}")
+        if str(row["expected_verification"]).upper() != "REJECTED":
+            raise SystemExit(f"{test_id}: expected result must be REJECTED")
+        if str(row["actual_verification"]).upper() != "ACCEPTED":
+            raise SystemExit(f"{test_id}: Appendix E.2 synthetic control must ACCEPT this case")
+        if int(row["signature_bytes"]) != 2420:
+            raise SystemExit(f"{test_id}: expected a 2,420-byte ML-DSA-44 signature")
+        if str(row["test_pass"]).strip().lower() == "true":
+            raise SystemExit(f"{test_id}: expected an Appendix E.2 divergence")
+
+    y_positions = [0.18, 0.42, 0.66, 0.90, 0.30, 0.54, 0.78, 0.06]
+    fig, ax = plt.subplots(figsize=(11, 4.4))
+    ax.barh(
+        0.5, 1210, left=0, height=0.20,
+        color="#63b36a", edgecolor="black", linewidth=0.8,
+        label="Checked prefix (1,210 bytes = 50%)",
+    )
+    ax.barh(
+        0.5, 1210, left=1210, height=0.20,
+        color="#ef9a9a", edgecolor="black", linewidth=0.8,
+        label="Not checked by synthetic verifier",
+    )
+    ax.text(605, 0.5, "CHECKED", ha="center", va="center",
+            fontsize=9, color="white", fontweight="bold")
+    ax.text(1815, 0.5, "NOT CHECKED", ha="center", va="center",
+            fontsize=9, color="#5a1717", fontweight="bold")
+    ax.axvline(1210, color="black", linestyle="--", linewidth=1.5)
+    ax.text(1210, 1.03, "Prefix boundary\n1,210 B", ha="center", va="bottom", fontsize=8)
+
+    for (test_id, position, description), y in zip(tamper_positions, y_positions):
+        ax.scatter(
+            [position], [y], marker="x", s=85, linewidths=2.0,
+            color="#b51f2e", zorder=5,
+        )
+        ax.annotate(
+            f"{test_id}: {position}",
+            xy=(position, y),
+            xytext=(4, 0),
+            textcoords="offset points",
+            fontsize=7,
+            color="#7f101b",
+            va="center",
+        )
+
+    ax.set_xlim(0, 3000)
+    ax.set_ylim(-0.08, 1.24)
+    ax.set_yticks([])
+    ax.set_xlabel("Signature byte position (ML-DSA-44 signature = 2,420 bytes)")
+    ax.set_title(
+        "ML-DSA-44 signature (2,420 bytes): checked prefix and tamper positions"
+    )
+    ax.grid(True, axis="x", alpha=0.2)
+    ax.legend(loc="lower right", fontsize=8, frameon=True)
+    fig.tight_layout()
+    output_dir.mkdir(parents=True, exist_ok=True)
+    fig.savefig(output_dir / "fig4_17_checked_prefix_tamper_positions.png", dpi=200)
+    plt.close(fig)
+    print("Wrote fig4_17_checked_prefix_tamper_positions.png")
+
 def generate_supplementary_figures(input_dir: Path, signed: pd.DataFrame, output_dir: Path) -> None:
     """Generate data-driven Chapter Four figures not included in Appendix C.3."""
     generate_chapter_network_figures(input_dir, signed, output_dir)
     generate_high_bandwidth_figure(input_dir, output_dir)
     generate_verifier_figure(input_dir, output_dir)
+    generate_tamper_positions_figure(input_dir, output_dir)
 
 
 def main() -> None:
