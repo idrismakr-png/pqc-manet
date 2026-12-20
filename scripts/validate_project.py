@@ -93,25 +93,45 @@ def config_block(body, name):
         raise AssertionError(f"Missing configuration block: {name}")
     return match.group(1)
 
-# Signed/unsigned density cases must use the same destination host.
-for nodes, destination in ((25, 24), (50, 49), (75, 49), (100, 49)):
-    for body, prefix in ((main_ini, "ScenarioA"), (unsigned_ini, "Unsigned_ScenarioA")):
-        suffix = f"{nodes}_ECDSA" if prefix == "ScenarioA" else str(nodes)
-        name = f"{prefix}_{suffix}" if prefix == "ScenarioA" else f"{prefix}_{nodes}"
-        block = config_block(body, name)
-        assert f'*.host[0].app[0].destAddr = "host[{destination}](ipv4)"' in block, (
-            f"{name}: destination host differs from authenticated density experiment"
-        )
-
-for name in (
-    "Unsigned_ScenarioB_00", "Unsigned_ScenarioB_05",
-    "Unsigned_ScenarioB_15", "Unsigned_ScenarioB_20",
-    "Unsigned_ScenarioC_01", "Unsigned_ScenarioC_02", "Unsigned_ScenarioC_08",
-):
-    block = config_block(unsigned_ini, name)
-    assert '*.host[0].app[0].destAddr = "host[49](ipv4)"' in block, (
-        f"{name}: expected fixed destination host49"
+# Signed/unsigned density cases must use the same last-node destination.
+for nodes in (25, 50, 75, 100):
+    main_block = config_block(main_ini, f"ScenarioA_{nodes}_ECDSA")
+    unsigned_block = config_block(unsigned_ini, f"Unsigned_ScenarioA_{nodes}")
+    destination_pattern = re.compile(
+        r'\*\.host\[0\]\.app\[0\]\.destAddr\s*=\s*"host\[(\d+)\]\(ipv4\)"'
     )
+    main_match = destination_pattern.search(main_block)
+    unsigned_match = destination_pattern.search(unsigned_block)
+    assert main_match and unsigned_match, f"{nodes}-node density run must explicitly set destination"
+    main_destination = int(main_match.group(1))
+    unsigned_destination = int(unsigned_match.group(1))
+    assert main_destination == nodes - 1, (
+        f"Authenticated ScenarioA_{nodes} must target the last node; found host[{main_destination}]"
+    )
+    assert unsigned_destination == main_destination, (
+        f"Unsigned ScenarioA_{nodes} targets host[{unsigned_destination}], "
+        f"but authenticated targets host[{main_destination}]"
+    )
+
+for speed in (0, 5, 10, 15, 20):
+    main_block = config_block(main_ini, f"ScenarioB_{speed:02d}_ECDSA")
+    if speed == 10:
+        unsigned_block = config_block(unsigned_ini, "Unsigned_ScenarioA_50")
+    elif speed == 0:
+        unsigned_block = config_block(unsigned_ini, "Unsigned_ScenarioB_00")
+    else:
+        unsigned_block = config_block(unsigned_ini, f"Unsigned_ScenarioB_{speed:02d}")
+    assert 'destAddr = "host[49](ipv4)"' in main_block
+    assert 'destAddr = "host[49](ipv4)"' in unsigned_block
+
+for rate in (1, 2, 4, 8):
+    main_block = config_block(main_ini, f"ScenarioC_{rate:02d}_ECDSA")
+    if rate == 4:
+        unsigned_block = config_block(unsigned_ini, "Unsigned_ScenarioA_50")
+    else:
+        unsigned_block = config_block(unsigned_ini, f"Unsigned_ScenarioC_{rate:02d}")
+    assert 'destAddr = "host[49](ipv4)"' in main_block
+    assert 'destAddr = "host[49](ipv4)"' in unsigned_block
 
 assert "UdpBasicApp" in high_ini and "UdpSink" in high_ini
 assert '*.host[1].app[0].messageLength = 512B' in high_ini
