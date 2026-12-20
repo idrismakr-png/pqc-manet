@@ -135,24 +135,34 @@ def parse_file(path: Path) -> dict[str, float]:
 
 
 def metadata(path: Path) -> dict[str, str]:
-    for pattern in (CONFIG_RE, UNSIGNED_RE, HIGHBW_RE):
-        match = pattern.search(path.stem) or pattern.search(path.parent.name)
-        if not match:
-            continue
+    """Return scenario, level and algorithm labels from a config-based filename."""
+    stem_or_folder = path.stem if path.stem else path.parent.name
+    match = CONFIG_RE.search(stem_or_folder) or CONFIG_RE.search(path.parent.name)
+    if match:
         result = match.groupdict()
-        if result.get("scenario") is None:
-            result["scenario"] = "HighBW50"
-        if result.get("level") is None:
-            result["level"] = "50Mbps@10mps"
-        algorithm = result.get("crypto", "")
-        algorithm = {
+        result["crypto"] = {
             "Dilithium2": "ML-DSA-44",
             "Dilithium3": "ML-DSA-65",
-            "MLDSA44": "ML-DSA-44",
-            "MLDSA65": "ML-DSA-65",
-        }.get(algorithm, algorithm)
-        result["crypto"] = algorithm
+        }.get(result["crypto"], result["crypto"])
         return result
+
+    match = UNSIGNED_RE.search(stem_or_folder) or UNSIGNED_RE.search(path.parent.name)
+    if match:
+        result = match.groupdict()
+        result["crypto"] = "Unsigned"
+        return result
+
+    match = HIGHBW_RE.search(stem_or_folder) or HIGHBW_RE.search(path.parent.name)
+    if match:
+        return {
+            "scenario": "HighBW50",
+            "level": "50Mbps@10mps",
+            "crypto": {
+                "MLDSA44": "ML-DSA-44",
+                "MLDSA65": "ML-DSA-65",
+            }.get(match.group("crypto"), match.group("crypto")),
+        }
+
     return {"scenario": "Unknown", "level": "", "crypto": "Unknown"}
 
 

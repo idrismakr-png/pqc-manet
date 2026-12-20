@@ -4,7 +4,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from scripts.extract_simulation_metrics import parse_file
+from scripts.extract_simulation_metrics import metadata, parse_file
 from scripts.analyze_high_bandwidth import parse_sca as parse_highbw
 
 
@@ -15,6 +15,18 @@ class ScaMetricTests(unittest.TestCase):
         tmp.close()
         self.addCleanup(lambda: Path(tmp.name).unlink(missing_ok=True))
         return Path(tmp.name)
+
+    def test_metadata_marks_unsigned_baseline(self):
+        meta = metadata(Path("Unsigned_ScenarioA_25_rep1.sca"))
+        self.assertEqual(meta["scenario"], "ScenarioA")
+        self.assertEqual(meta["level"], "25")
+        self.assertEqual(meta["crypto"], "Unsigned")
+
+    def test_metadata_maps_legacy_dilithium_names(self):
+        meta = metadata(Path("ScenarioB_10_Dilithium3_rep1.sca"))
+        self.assertEqual(meta["scenario"], "ScenarioB")
+        self.assertEqual(meta["level"], "10")
+        self.assertEqual(meta["crypto"], "ML-DSA-65")
 
     def test_main_parser_reads_inet_statistic_rtt_in_seconds(self):
         path = self.write_temp("""\
