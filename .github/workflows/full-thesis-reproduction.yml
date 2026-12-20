@@ -2,7 +2,8 @@ name: Full MPhil thesis experiment reproduction
 
 on:
   # A dedicated workflow-file commit starts the full campaign once the code is
-  # frozen. The validation gate checks the matching signed/unsigned endpoints,
+  # frozen. This trigger uses the final energy-linked, executable-script source revision.
+  # The validation gate checks the matching signed/unsigned endpoints,
   # radio-energy binding, workload counts and parser regression tests first.
   # It can also be started manually from the Actions page.
   push:
