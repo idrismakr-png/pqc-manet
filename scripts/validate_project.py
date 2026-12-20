@@ -37,6 +37,7 @@ for label, body in [("authenticated", main_ini), ("unsigned", unsigned_ini), ("h
     ), f"{label}: PingApp RTT statistic recording missing"
     assert "**.energyStorage.nominalCapacity = 100 J" in body, f"{label}: 100 J budget missing"
     assert "**.energyManagement.nodeShutdownCapacity = 0J" in body, f"{label}: zero shutdown threshold missing"
+    assert '**.wlan[*].radio.energySourceModule = "^.^.energyStorage"' in body, f"{label}: radio energy source not linked to node storage"
     assert '**.wlan[*].radio.energyConsumer.typename = "StateBasedEpEnergyConsumer"' in body, f"{label}: radio-state energy consumer missing"
     assert '**.wlan[*].radio.typename = "GenericRadio"' in body, f"{label}: INET 4.6 GenericRadio type missing"
     assert '**.wlan[*].radio.signalAnalogRepresentation = "unitDisk"' in body, f"{label}: unit-disk signal representation missing"
