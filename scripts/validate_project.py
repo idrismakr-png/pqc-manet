@@ -47,6 +47,7 @@ unsigned_ini = read("simulations/unsigned_aodv.ini")
 high_ini = read("simulations/high_bandwidth_50mbps.ini")
 for label, body in [("authenticated", main_ini), ("unsigned", unsigned_ini), ("high-bandwidth", high_ini)]:
     assert "network = inet.examples.aodv.AODVNetwork" in body, f"{label}: network NED path mismatch"
+    assert '*.radioMedium.sameTransmissionStartTimeCheck = "ignore"' in body, f"{label}: simultaneous transmission check must be ignored for unit-disk model"
     assert "sim-time-limit = 300s" in body, f"{label}: simulation duration must be 300s"
     assert "*.host[0].app[0].packetSize = 56B" in body, f"{label}: PingApp packet size must be 56 B"
     assert (
