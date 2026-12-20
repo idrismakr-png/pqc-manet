@@ -44,3 +44,67 @@ jobs:
           test -f environment/toolchain.lock.json
           test -f docs/ENVIRONMENT_SETUP.md
           test -f patches/INET_AODV_INTEGRATION_GUIDE.md
+
+  # Run the real simulator build only for the dedicated reproduction PR.
+  # The ordinary validation workflow stays lightweight for all other PRs.
+  build-and-smoke:
+    if: github.event_name == 'pull_request' && github.head_ref == 'reproduction/full-thesis-reproduction'
+    needs: validate-project
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    env:
+      JOBS: "4"
+      OMNETPP_HEADLESS: "1"
+    steps:
+      - name: Check out research project
+        uses: actions/checkout@v4
+
+      - name: Restore pinned OMNeT++ / INET / crypto toolchain
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/omnetpp-6.3.0
+            ~/inet-4.6.0
+            ~/.local/openssl-3.0.13
+            ~/.local/liboqs-0.11.0
+            ~/.cache/pqc-manet-build
+          key: pqc-manet-ubuntu24-cmdenv-runtime-v1-omnetpp6.3-inet4.6-${{ hashFiles('environment/toolchain.lock.json') }}
+          restore-keys: |
+            pqc-manet-ubuntu24-cmdenv-runtime-v1-omnetpp6.3-inet4.6-
+
+      - name: Provision pinned simulation and cryptographic toolchain
+        run: bash scripts/provision_ubuntu_24_04.sh
+
+      - name: Save successfully provisioned toolchain
+        if: success()
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/omnetpp-6.3.0
+            ~/inet-4.6.0
+            ~/.local/openssl-3.0.13
+            ~/.local/liboqs-0.11.0
+            ~/.cache/pqc-manet-build
+          key: pqc-manet-ubuntu24-cmdenv-runtime-v1-omnetpp6.3-inet4.6-${{ hashFiles('environment/toolchain.lock.json') }}
+
+      - name: Verify provisioned environment
+        run: |
+          source scripts/activate_lab.sh
+          bash scripts/check_environment.sh
+          python3 scripts/validate_project.py
+          python3 -m unittest discover -s tests -v
+
+      - name: Run cryptographic, security and AODV smoke tests
+        run: bash scripts/run_aodv_smoke.sh
+
+      - name: Upload smoke-test evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pqc-manet-build-smoke-evidence
+          path: |
+            results/
+            .build/
+          if-no-files-found: warn
+          compression-level: 2
+          retention-days: 14
