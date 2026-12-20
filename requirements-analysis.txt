@@ -1,4 +1,5 @@
-pandas>=2.0
-numpy>=1.24
-scipy>=1.10
-matplotlib>=3.7
+# Python 3.12 analysis environment resolved by the clean Ubuntu 24.04 reproduction build.
+numpy==2.5.5
+pandas==2.3.3
+scipy==1.18.1
+matplotlib==3.11.2
