@@ -97,14 +97,17 @@ jobs:
       - name: Run cryptographic, security and AODV smoke tests
         run: bash scripts/run_aodv_smoke.sh
 
-      - name: Upload smoke-test evidence
+      - name: Execute the full 512-run thesis campaign
+        run: bash scripts/run_full_thesis_experiment.sh
+
+      - name: Upload full reproduction evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: pqc-manet-build-smoke-evidence
+          name: pqc-manet-full-thesis-reproduction
           path: |
             results/
             .build/
           if-no-files-found: warn
           compression-level: 2
-          retention-days: 14
+          retention-days: 90
