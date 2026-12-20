@@ -84,7 +84,7 @@ assert "**.cryptoAlgorithm = \"Dilithium2\"" in main_ini
 assert "**.cryptoAlgorithm = \"Dilithium3\"" in main_ini
 def config_block(body, name):
     match = re.search(
-        rf"^\\[Config {re.escape(name)}\\](.*?)(?=^\\[Config |\\Z)",
+        rf"^\[Config {re.escape(name)}\](.*?)(?=^\[Config |\Z)",
         body,
         re.M | re.S,
     )
