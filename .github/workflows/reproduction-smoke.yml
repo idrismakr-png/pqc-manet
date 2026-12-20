@@ -32,6 +32,9 @@ jobs:
           source scripts/activate_lab.sh
           python3 scripts/validate_project.py
 
+      - name: Run SCA parser regression tests
+        run: python3 -m unittest discover -s tests -v
+
       - name: Run crypto, security and AODV end-to-end smoke tests
         run: bash scripts/run_aodv_smoke.sh
 
