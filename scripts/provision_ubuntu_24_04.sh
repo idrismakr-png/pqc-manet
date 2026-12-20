@@ -96,14 +96,14 @@ if [[ ! -f "$OMNETPP_ROOT/setenv" ]]; then
     echo "Could not configure the required Cmdenv runtime build." >&2
     exit 2
   }
-  sed -i 's/echo_run make -j16/echo_run make MODE=release base -j${JOBS:-2}/' install.sh
-  grep -Fq 'echo_run make MODE=release base -j${JOBS:-2}' install.sh || {
+  sed -i 's/echo_run make -j16/echo_run make MODE=release base -j${JOBS:-4}/' install.sh
+  grep -Fq 'echo_run make MODE=release base -j${JOBS:-4}' install.sh || {
     echo "Could not configure the OMNeT++ Cmdenv-only build command." >&2
     exit 2
   }
   # The OMNeT++ configure script prefers Clang by default when installed.
-  # On the two-core GitHub runner, a fresh Clang build spent too long in
-  # scave compilation. GCC is fully supported and is installed above.
+  # GCC is fully supported and installed above. The CI workflow sets JOBS=4
+  # to use the available Ubuntu runner cores for the pinned release build.
   export PREFER_CLANG=no
   export CC=gcc
   export CXX=g++

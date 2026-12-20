@@ -341,7 +341,7 @@ assert "void SimpleEpEnergyStorage::drainBy(double amountJoules)" in energy_sour
 # AODV, not the unused Qt/Scave/sample-development stack.
 provision_script = read("scripts/provision_ubuntu_24_04.sh")
 assert "BASE=common nedxml sim envir cmdenv utils" in provision_script
-assert "make MODE=release base -j${JOBS:-2}" in provision_script
+assert "make MODE=release base -j${JOBS:-4}" in provision_script
 assert "opp_run" in read("scripts/check_environment.sh")
 
 missing_exec = [
