@@ -33,6 +33,9 @@ jobs:
       - name: Compile Python scripts
         run: python -m compileall -q scripts
 
+      - name: Run scalar parser regression tests
+        run: python -m unittest discover -s tests -v
+
       - name: Verify repository setup assets
         run: |
           test -f .devcontainer/devcontainer.json
