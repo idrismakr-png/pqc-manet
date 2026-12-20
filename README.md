@@ -1,4 +1,4 @@
-# PQC-MANET experimental project — reconstructed from the December 2026 dissertation
+# PQC-MANET experimental project: reconstructed from latest dissertation
 
 This repository contains a reproducible reconstruction of the dissertation experiment: a version-pinned INET 4.6.0 AODV source overlay, the ECDSA and ML-DSA wrappers, an extended AODV control-packet wire serializer, all three experiment configuration sets, per-repetition result extraction, statistical analysis, figures and the Appendix E verification programs.
 
