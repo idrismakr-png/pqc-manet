@@ -1,16 +1,9 @@
-name: Full MPhil thesis experiment reproduction
+name: Optional full MPhil thesis experiment campaign
 
 on:
-  # Launch the full 512-run campaign after the pinned INET build and
-  # representative AODV/cryptographic smoke tests have passed.
-  # The workflow reruns the smoke gate, then validates every scalar/log pair
-  # before regenerating tables and figures. The existing smoke repetitions
-  # are reused as repetition 1 so they are not counted or run twice.
-  # This can also be started manually from the Actions page.
-  push:
-    branches: [reproduction/full-thesis-reproduction]
-    paths:
-      - ".github/workflows/full-thesis-reproduction.yml"
+  # Intentionally manual. Repository inspection and smoke validation do not
+  # require the full 512-run campaign. Start only when a full campaign is
+  # deliberately required and its results are intended to be audited.
   workflow_dispatch:
 
 permissions:
