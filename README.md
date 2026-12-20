@@ -17,6 +17,8 @@ The total network-simulation campaign is **512 runs**. The 50 Mbps campaign rema
 
 The unsigned 11-condition matrix follows the conditions tabulated in the dissertation's Appendix D.2: four density levels, four non-reference mobility levels (0, 5, 15 and 20 m/s), and three traffic levels (1, 2 and 8 packets/s). Table 3.10's printed scenario counts differ from that 11-row result table; see docs/RECONSTRUCTION_NOTES.md.
 
+The automated Linux runner builds the required headless OMNeT++ Cmdenv runtime rather than the unused GUI/Scave/sample applications. It retains the exact OMNeT++ 6.3.0 version and builds the NED/message tools, simulation kernel, environment and Cmdenv runtime required by INET AODV. The source experiment and run settings are not modified by this build profile.
+
 ## Pinned software
 
 - OMNeT++ 6.3.0

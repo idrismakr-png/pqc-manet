@@ -25,7 +25,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 350
     env:
-      JOBS: "4"
+      JOBS: "2"
       OMNETPP_HEADLESS: "1"
     steps:
       - name: Check out research project
@@ -40,9 +40,9 @@ jobs:
             ~/.local/openssl-3.0.13
             ~/.local/liboqs-0.11.0
             ~/.cache/pqc-manet-build
-          key: pqc-manet-ubuntu24-omnetpp6.3-inet4.6-${{ hashFiles('environment/toolchain.lock.json') }}
+          key: pqc-manet-ubuntu24-cmdenv-runtime-v1-omnetpp6.3-inet4.6-${{ hashFiles('environment/toolchain.lock.json') }}
           restore-keys: |
-            pqc-manet-ubuntu24-omnetpp6.3-inet4.6-
+            pqc-manet-ubuntu24-cmdenv-runtime-v1-omnetpp6.3-inet4.6-
 
       - name: Provision pinned OMNeT++ / INET / liboqs / OpenSSL stack
         run: bash scripts/provision_ubuntu_24_04.sh
@@ -57,7 +57,7 @@ jobs:
             ~/.local/openssl-3.0.13
             ~/.local/liboqs-0.11.0
             ~/.cache/pqc-manet-build
-          key: pqc-manet-ubuntu24-omnetpp6.3-inet4.6-${{ hashFiles('environment/toolchain.lock.json') }}
+          key: pqc-manet-ubuntu24-cmdenv-runtime-v1-omnetpp6.3-inet4.6-${{ hashFiles('environment/toolchain.lock.json') }}
 
       - name: Validate full configuration matrix
         run: |

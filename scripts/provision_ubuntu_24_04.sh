@@ -83,7 +83,24 @@ if [[ ! -f "$OMNETPP_ROOT/setenv" ]]; then
   # Limit the upstream installer build to the same job count used by the lab.
   # Only the release runtime is required for Cmdenv simulations; skipping
   # the unused debug build materially reduces clean-worker setup time.
-  sed -i 's/echo_run make -j16/echo_run make MODE=release -j${JOBS:-4}/' install.sh
+  # The thesis simulations use Cmdenv only. Build OMNeT++ 6.3.0's runtime
+  # libraries and message/NED tools, but skip unused GUI, scave, layout,
+  # eventlog and sample applications. This retains opp_run, opp_msgc and
+  # the libraries required by the headless INET AODV simulations.
+  grep -Fqx 'BASE=common layout eventlog scave nedxml sim envir cmdenv utils' Makefile || {
+    echo "Unexpected OMNeT++ 6.3.0 base-component list; refusing an unreviewed runtime build." >&2
+    exit 2
+  }
+  sed -i 's/^BASE=common layout eventlog scave nedxml sim envir cmdenv utils$/BASE=common nedxml sim envir cmdenv utils/' Makefile
+  grep -Fqx 'BASE=common nedxml sim envir cmdenv utils' Makefile || {
+    echo "Could not configure the required Cmdenv runtime build." >&2
+    exit 2
+  }
+  sed -i 's/echo_run make -j16/echo_run make MODE=release base -j${JOBS:-2}/' install.sh
+  grep -Fq 'echo_run make MODE=release base -j${JOBS:-2}' install.sh || {
+    echo "Could not configure the OMNeT++ Cmdenv-only build command." >&2
+    exit 2
+  }
   # The OMNeT++ configure script prefers Clang by default when installed.
   # On the two-core GitHub runner, a fresh Clang build spent too long in
   # scave compilation. GCC is fully supported and is installed above.

@@ -337,6 +337,13 @@ assert "PQC_CPU_POWER_W * durationUs / 1000000.0" in energy_accounting
 assert "storage->drainBy(energyJ);" in energy_accounting
 assert "void SimpleEpEnergyStorage::drainBy(double amountJoules)" in energy_source
 
+# The 6.3.0 execution environment is the headless Cmdenv runtime needed by
+# AODV, not the unused Qt/Scave/sample-development stack.
+provision_script = read("scripts/provision_ubuntu_24_04.sh")
+assert "BASE=common nedxml sim envir cmdenv utils" in provision_script
+assert "make MODE=release base -j${JOBS:-2}" in provision_script
+assert "opp_run" in read("scripts/check_environment.sh")
+
 missing_exec = [
     str(path.relative_to(ROOT))
     for path in (ROOT / "scripts").glob("*.sh")

@@ -6,6 +6,12 @@
 - **Secondary**: earlier dissertation versions, used only to identify changes between drafts.
 - **Additional archived evidence**: terminal-session captures from the lost WSL project, used for the fully qualified AODV network path, previous source edits and the supplementary 50 Mbps execution records.
 
+## Runtime build profile
+
+- The pinned simulator version remains OMNeT++ 6.3.0. The automated runner configures a headless release build for Cmdenv, which is the execution environment used by the thesis simulations.
+- It builds OMNeT++ utilities, common, NED/message tooling, simulation kernel, environment and Cmdenv (BASE=common nedxml sim envir cmdenv utils). It omits GUI/Qtenv, visualization, Scave, eventlog and upstream demonstration samples; those are not used to execute or analyse the thesis runs. The repository's own Python scalar parser reads the generated .sca files.
+- INET 4.6.0, the dissertation AODV overlay, liboqs and OpenSSL are still built and linked. This changes only which unused OMNeT++ development components are compiled; it does not change simulation source, protocol behaviour, parameters or metrics.
+
 ## Experiment sets
 
 1. **Main authenticated AODV** — 39 configurations × 10 repetitions = 390 runs, 2 Mbps channel. The 39 combinations are 4 density levels × 3 algorithms, 5 mobility levels × 3 algorithms, and 4 traffic levels × 3 algorithms. The common reference physical condition is intentionally represented in each scenario-level group.
