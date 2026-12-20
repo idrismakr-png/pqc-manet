@@ -63,6 +63,10 @@ echo "== Appendix C.4 crypto-energy reconciliation =="
 
 echo "== Supplementary 50 Mbps per-run metrics and descriptive statistics =="
 "$PY" "$ROOT/scripts/analyze_high_bandwidth.py"
+"$PY" "$ROOT/scripts/compare_fresh_highbw_to_archived.py" \
+  --fresh "$ROOT/results/high_bandwidth_50mbps/analysis/highbw_summary_mean_sd.csv" \
+  --reported "$ROOT/reference_results/high_bandwidth_udp_pdr_reported.csv" \
+  --output "$ROOT/results/high_bandwidth_50mbps/analysis/fresh_vs_archived_udp_pdr.csv"
 
 echo "== Regenerate tables and figures =="
 "$PY" "$ROOT/scripts/regenerate_main_figures.py"
