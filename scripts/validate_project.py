@@ -137,6 +137,8 @@ for rate in (1, 2, 4, 8):
     assert 'destAddr = "host[49](ipv4)"' in unsigned_block
 
 assert "UdpBasicApp" in high_ini and "UdpSink" in high_ini
+assert "*.host[1].numApps = 1" in high_ini, "high-bandwidth UDP source application is not instantiated"
+assert "*.host[49].numApps = 1" in high_ini, "high-bandwidth UDP sink application is not instantiated"
 assert '*.host[1].app[0].messageLength = 512B' in high_ini
 assert '*.host[1].app[0].sendInterval = 0.125s' in high_ini
 assert '*.host[1].app[0].startTime = 5s' in high_ini
