@@ -344,7 +344,7 @@ def main() -> None:
     per, overall, tests = load_inputs(input_dir)
     export_appendix_tables(per, overall, tests, input_dir)
     generate_figures(per, overall, output_dir)
-    print(f"Generated the 10 Appendix C.3 figures in {output_dir}")
+    print(f"Generated the 11 Appendix C.3 figures in {output_dir}")
     print(f"Generated Appendix C.3 tables in {input_dir}")
 
 

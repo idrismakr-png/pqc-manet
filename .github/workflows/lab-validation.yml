@@ -32,6 +32,8 @@ jobs:
 
       - name: Compile Python scripts
         run: python -m compileall -q scripts
+      - name: Test Appendix C.3 figure regeneration
+        run: python -m unittest scripts.test_figure_regeneration -v
 
       - name: Run scalar parser regression tests
         run: python -m unittest discover -s tests -v
