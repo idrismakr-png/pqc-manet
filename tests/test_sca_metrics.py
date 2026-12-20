@@ -5,7 +5,7 @@ import tempfile
 import unittest
 
 from scripts.extract_simulation_metrics import parse_file
-from scripts.analyze_high_bandwidth import parse as parse_highbw
+from scripts.analyze_high_bandwidth import parse_sca as parse_highbw
 
 
 class ScaMetricTests(unittest.TestCase):
