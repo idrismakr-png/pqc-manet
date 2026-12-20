@@ -154,6 +154,11 @@ def parse_sca(path: Path) -> dict[str, float]:
     }
 
 
+def parse(path: Path) -> dict[str, float]:
+    """Compatibility alias used by the parser regression tests."""
+    return parse_sca(path)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--input", default="results/high_bandwidth_50mbps/raw")
