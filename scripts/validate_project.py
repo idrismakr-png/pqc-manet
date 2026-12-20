@@ -16,7 +16,23 @@ expected_unsigned = (
     [f"Unsigned_ScenarioB_{v:02d}" for v in (0, 5, 15, 20)] +
     [f"Unsigned_ScenarioC_{v:02d}" for v in (1, 2, 8)]
 )
-assert len(main) == 39, f"Expected 39 authenticated configurations, found {len(main)}"
+expected_main = [
+    f"ScenarioA_{nodes}_{algorithm}"
+    for nodes in (25, 50, 75, 100)
+    for algorithm in ("ECDSA", "Dilithium2", "Dilithium3")
+] + [
+    f"ScenarioB_{speed:02d}_{algorithm}"
+    for speed in (0, 5, 10, 15, 20)
+    for algorithm in ("ECDSA", "Dilithium2", "Dilithium3")
+] + [
+    f"ScenarioC_{rate:02d}_{algorithm}"
+    for rate in (1, 2, 4, 8)
+    for algorithm in ("ECDSA", "Dilithium2", "Dilithium3")
+]
+assert main == expected_main, (
+    "Authenticated A/B/C configuration matrix differs from dissertation design. "
+    f"Expected {expected_main}; found {main}"
+)
 assert len(set(main)) == 39, "Authenticated configuration names are not unique"
 assert unsigned == expected_unsigned, (
     "Unsigned baseline does not match final Appendix D.2 conditions. "
@@ -31,6 +47,7 @@ high_ini = read("simulations/high_bandwidth_50mbps.ini")
 for label, body in [("authenticated", main_ini), ("unsigned", unsigned_ini), ("high-bandwidth", high_ini)]:
     assert "network = inet.examples.aodv.AODVNetwork" in body, f"{label}: network NED path mismatch"
     assert "sim-time-limit = 300s" in body, f"{label}: simulation duration must be 300s"
+    assert "*.host[0].app[0].packetSize = 56B" in body, f"{label}: PingApp packet size must be 56 B"
     assert (
         "**.app[0].rtt.result-recording-modes = +stats" in body
         or "*.host[0].app[0].rtt.result-recording-modes = +stats" in body
@@ -66,6 +83,11 @@ assert not re.search(r"\*\*\.pqcEnabled\s*=\s*true", unsigned_ini), "Unsigned ba
 assert "**.cryptoAlgorithm = \"Dilithium2\"" in main_ini
 assert "**.cryptoAlgorithm = \"Dilithium3\"" in main_ini
 assert "UdpBasicApp" in high_ini and "UdpSink" in high_ini
+assert '*.host[1].app[0].messageLength = 512B' in high_ini
+assert '*.host[1].app[0].sendInterval = 0.125s' in high_ini
+assert '*.host[1].app[0].startTime = 5s' in high_ini
+assert '*.host[1].app[0].stopTime = 295s' in high_ini
+assert '*.host[49].app[0].localPort = 5000' in high_ini
 
 print("PASS: authenticated AODV = 39 configs x 10 reps = 390 runs")
 print("PASS: unsigned AODV = 11 Appendix D.2 conditions x 10 reps = 110 runs")
