@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Regression tests for historical and INET 4.6 .sca RTT formats."""
 from pathlib import Path
+import math
 import tempfile
 import unittest
 
@@ -54,6 +55,23 @@ scalar AODVNetwork.host[0].aodv pqc.totalCryptoEnergyJ 0.000012
         self.assertAlmostEqual(metrics["routing_overhead_ratio"], 0.2)
         self.assertAlmostEqual(metrics["pqc_avg_sign_us"], 10.0)
         self.assertAlmostEqual(metrics["pqc_avg_verify_us"], 10.0)
+
+    def test_main_parser_allows_zero_verification_in_sparse_seed(self):
+        path = self.write_temp("""\\
+scalar AODVNetwork.host[0].app[0] "Pings sent" 20
+scalar AODVNetwork.host[0].app[0] pingRxSeq:count 0
+scalar AODVNetwork.host[0].energyStorage residualEnergyCapacity:last 99.0
+scalar AODVNetwork.host[0].aodv pqc.totalSignCount 1
+scalar AODVNetwork.host[0].aodv pqc.totalVerifyCount 0
+scalar AODVNetwork.host[0].aodv pqc.totalVerifyFailures 0
+scalar AODVNetwork.host[0].aodv pqc.totalSignTimeUs 10
+scalar AODVNetwork.host[0].aodv pqc.totalVerifyTimeUs 0
+scalar AODVNetwork.host[0].aodv pqc.totalCryptoEnergyJ 0.000001
+""")
+        metrics = parse_file(path)
+        self.assertEqual(metrics["pqc_sign_count"], 1)
+        self.assertEqual(metrics["pqc_verify_count"], 0)
+        self.assertTrue(math.isnan(metrics["pqc_avg_verify_us"]))
 
     def test_main_parser_prefers_historic_rtt_mean_scalar(self):
         path = self.write_temp("""\
