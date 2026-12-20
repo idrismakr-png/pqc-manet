@@ -79,7 +79,7 @@ void deserializePqcExtension(MemoryInputStream& stream, const Ptr<AodvControlPac
         pkt->setPublicKey(i, stream.readByte());
 
     // Match Algorithm 3.1: packet chunk length increases by the array sizes only.
-    pkt->setChunkLength(pkt->getChunkLength() + B(8 + signatureSize + publicKeySize));
+    pkt->setChunkLength(pkt->getChunkLength() + B(signatureSize + publicKeySize));
 }
 
 } // namespace
