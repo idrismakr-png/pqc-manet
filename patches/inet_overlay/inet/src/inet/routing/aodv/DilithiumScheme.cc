@@ -31,10 +31,10 @@ std::vector<uint8_t> DilithiumScheme::sign(const std::vector<uint8_t>& message)
 {
     std::vector<uint8_t> signature(sig_->length_signature);
     size_t signatureLength = 0;
-    auto t0 = std::chrono::steady_clock::now();
+    auto t0 = std::chrono::high_resolution_clock::now();
     OQS_STATUS rc = OQS_SIG_sign(sig_, signature.data(), &signatureLength,
                                  message.data(), message.size(), secretKey_.data());
-    auto t1 = std::chrono::steady_clock::now();
+    auto t1 = std::chrono::high_resolution_clock::now();
     lastSignUs_ = std::chrono::duration<double, std::micro>(t1-t0).count();
     if (rc != OQS_SUCCESS)
         throw std::runtime_error("DilithiumScheme: signing failed");
@@ -47,11 +47,11 @@ bool DilithiumScheme::verify(const std::vector<uint8_t>& message,
 {
     if (publicKey.size() != sig_->length_public_key || signature.empty())
         return false;
-    auto t0 = std::chrono::steady_clock::now();
+    auto t0 = std::chrono::high_resolution_clock::now();
     OQS_STATUS rc = OQS_SIG_verify(sig_, message.data(), message.size(),
                                    signature.data(), signature.size(),
                                    const_cast<uint8_t *>(publicKey.data()));
-    auto t1 = std::chrono::steady_clock::now();
+    auto t1 = std::chrono::high_resolution_clock::now();
     lastVerifyUs_ = std::chrono::duration<double, std::micro>(t1-t0).count();
     return rc == OQS_SUCCESS;
 }

@@ -89,11 +89,11 @@ std::vector<uint8_t> ECDSAScheme::sign(const std::vector<uint8_t>& message)
     std::vector<uint8_t> signature(sigLength);
     // Exclude EVP context initialisation and the sizing query from operation
     // timing; the timer covers the actual digest-and-sign call.
-    auto t0 = std::chrono::steady_clock::now();
+    auto t0 = std::chrono::high_resolution_clock::now();
     if (EVP_DigestSign(ctx.get(), signature.data(), &sigLength,
                        message.data(), message.size()) <= 0)
         throw std::runtime_error("ECDSAScheme: signing failed");
-    auto t1 = std::chrono::steady_clock::now();
+    auto t1 = std::chrono::high_resolution_clock::now();
     lastSignUs_ = std::chrono::duration<double, std::micro>(t1-t0).count();
     signature.resize(sigLength);
     return signature;
@@ -112,10 +112,10 @@ bool ECDSAScheme::verify(const std::vector<uint8_t>& message,
     if (EVP_DigestVerifyInit(ctx.get(), nullptr, EVP_sha256(), nullptr, pub.get()) <= 0)
         return false;
     // Time the verification operation itself, not public-key/context setup.
-    auto t0 = std::chrono::steady_clock::now();
+    auto t0 = std::chrono::high_resolution_clock::now();
     int rc = EVP_DigestVerify(ctx.get(), signature.data(), signature.size(),
                               message.data(), message.size());
-    auto t1 = std::chrono::steady_clock::now();
+    auto t1 = std::chrono::high_resolution_clock::now();
     lastVerifyUs_ = std::chrono::duration<double, std::micro>(t1-t0).count();
     return rc == 1;
 }

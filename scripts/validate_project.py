@@ -232,6 +232,31 @@ for rate in (1, 2, 4, 8):
     require_line(unsigned_block, '*.host[0].app[0].destAddr = "host[49](ipv4)"', unsigned_name)
     check_algorithm_children("ScenarioC", level)
 
+
+# Timing instrumentation follows the dissertation's specified high_resolution_clock.
+# Keep the standalone wrapper sources byte-identical to the INET overlay copies.
+for standalone_path, inet_path in (
+    ("src/DilithiumScheme.cpp", "patches/inet_overlay/inet/src/inet/routing/aodv/DilithiumScheme.cc"),
+    ("src/ECDSAScheme.cpp", "patches/inet_overlay/inet/src/inet/routing/aodv/ECDSAScheme.cc"),
+):
+    standalone_source = read(standalone_path)
+    inet_source = read(inet_path)
+    assert standalone_source == inet_source, (
+        f"Standalone and INET wrapper sources diverge: {standalone_path} vs {inet_path}"
+    )
+    assert "std::chrono::high_resolution_clock::now()" in standalone_source, (
+        f"{standalone_path}: dissertation timing clock is not used"
+    )
+    assert "std::chrono::steady_clock" not in standalone_source, (
+        f"{standalone_path}: found non-manuscript timing clock"
+    )
+
+dilithium_source = read("src/DilithiumScheme.cpp")
+assert 'algorithm == "Dilithium2" || algorithm == "ML-DSA-44"' in dilithium_source
+assert 'algorithm == "Dilithium3" || algorithm == "ML-DSA-65"' in dilithium_source
+assert "OQS_SIG_alg_ml_dsa_44" in dilithium_source
+assert "OQS_SIG_alg_ml_dsa_65" in dilithium_source
+
 missing_exec = [
     str(path.relative_to(ROOT))
     for path in (ROOT / "scripts").glob("*.sh")
