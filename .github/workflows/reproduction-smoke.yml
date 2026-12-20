@@ -1,6 +1,10 @@
 name: PQC-MANET INET build and smoke test
 
 on:
+  push:
+    branches: [reproduction/full-thesis-reproduction]
+    paths:
+      - ".github/workflows/reproduction-smoke.yml"
   workflow_dispatch:
 
 permissions:
