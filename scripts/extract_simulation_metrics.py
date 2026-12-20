@@ -8,11 +8,12 @@ from pathlib import Path
 from collections import defaultdict
 
 NUMBER = r"[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?"
-SCALAR_RE = re.compile(rf'^scalar\s+(\S+)\s+(?:"([^"]+)"|(\S+))\s+({NUMBER})\s*
+SCALAR_RE = re.compile(rf'^scalar\s+(\S+)\s+(?:"([^"]+)"|(\S+))\s+({NUMBER})\s*$')
+STATISTIC_RE = re.compile(r'^statistic\s+(\S+)\s+(?:"([^"]+)"|(\S+))\s*$')
+FIELD_RE = re.compile(rf'^field\s+(\S+)\s+({NUMBER})\s*$')
 CONFIG_RE = re.compile(r'(?P<scenario>Scenario[ABC])_(?P<level>\d+)_(?P<crypto>ECDSA|Dilithium2|Dilithium3)')
 UNSIGNED_RE = re.compile(r'Unsigned_(?P<scenario>Scenario[ABC])_(?P<level>\d+)')
 HIGHBW_RE = re.compile(r'HighBW50_(?P<crypto>ECDSA|MLDSA44|MLDSA65|Unsigned)')
-
 def parse_file(path: Path) -> dict:
     scalars = defaultdict(list)
     residual = []
