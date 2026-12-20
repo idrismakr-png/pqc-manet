@@ -1,6 +1,12 @@
 name: Full MPhil thesis experiment reproduction
 
 on:
+  # A dedicated workflow-file commit starts the full campaign once the code is
+  # frozen. It can also be started manually from the Actions page.
+  push:
+    branches: [reproduction/full-thesis-reproduction]
+    paths:
+      - ".github/workflows/full-thesis-reproduction.yml"
   workflow_dispatch:
 
 permissions:
@@ -20,16 +26,23 @@ jobs:
       - name: Provision pinned simulation and cryptographic toolchain
         run: bash scripts/provision_ubuntu_24_04.sh
 
-      - name: Execute full 512-run thesis campaign and regenerate analysis
+      - name: Validate manuscript-aligned experimental matrix
+        run: |
+          source scripts/activate_lab.sh
+          python3 scripts/validate_project.py
+
+      - name: Run representative smoke tests and verifier validation
+        run: bash scripts/run_aodv_smoke.sh
+
+      - name: Execute the full 512-run thesis campaign and regenerate analysis
         run: bash scripts/run_full_thesis_experiment.sh
 
-      - name: Upload raw results and regenerated outputs
+      - name: Upload raw simulation data, analysis and generated figures
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: pqc-manet-full-thesis-reproduction
-          path: |
-            results/
+          path: results/
           if-no-files-found: warn
           compression-level: 2
           retention-days: 90
