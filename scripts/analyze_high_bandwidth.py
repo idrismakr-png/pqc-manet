@@ -44,7 +44,7 @@ def parse_sca(path: Path) -> dict[str, float]:
         if field_match and current_statistic is not None:
             field_name, field_value = field_match.groups()
             module, statistic_name = current_statistic
-            if field_name == "mean" and statistic_name == "rtt" and module.endswith("app[0]"):
+            if field_name == "mean" and statistic_name in ("rtt", "rtt:stats") and module.endswith("app[0]"):
                 # INET records PingApp RTT in seconds inside the statistic block.
                 rtt_stat_means_ms.append(float(field_value) * 1000.0)
             continue
