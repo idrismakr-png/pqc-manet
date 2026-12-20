@@ -893,6 +893,26 @@ void Aodv::accountCryptoEnergy(double durationUs)
         storage->drainBy(energyJ);
 }
 
+void Aodv::clearPacketSignature(const Ptr<AodvControlPacket>& pkt)
+{
+    const size_t signatureSize = pkt->getSignatureArraySize();
+    const size_t publicKeySize = pkt->getPublicKeyArraySize();
+    if (signatureSize == 0 && publicKeySize == 0)
+        return;
+    if (signatureSize == 0 || publicKeySize == 0)
+        throw cRuntimeError("Cannot replace an incomplete AODV signature extension");
+
+    // Remove the previous hop's signature before the modified packet is signed
+    // by this forwarding node. Keep the packet's base AODV length consistent.
+    const B extensionLength(signatureSize + publicKeySize);
+    if (pkt->getChunkLength() < extensionLength)
+        throw cRuntimeError("AODV signature extension exceeds packet chunk length");
+
+    pkt->setSignatureArraySize(0);
+    pkt->setPublicKeyArraySize(0);
+    pkt->setChunkLength(pkt->getChunkLength() - extensionLength);
+}
+
 void Aodv::signOutgoingPacket(const Ptr<AodvControlPacket>& pkt)
 {
     const auto type = pkt->getPacketType();
@@ -1202,11 +1222,24 @@ void Aodv::handleRREQ(const Ptr<Rreq>& rreq, const L3Address& sourceAddr, unsign
     // forwarding node.
 
     if (timeToLive > 0 && (simTime() > rebootTime + deletePeriod || rebootTime == 0)) {
-        if (destRouteData)
-            rreq->setDestSeqNum(std::max(destRouteData->getDestSeqNum(), rreq->getDestSeqNum()));
-        rreq->setUnknownSeqNumFlag(false);
-
+        // Work on a forwarding copy so the packet already accepted by this
+        // node is not modified after verification.
         auto outgoingRREQ = dynamicPtrCast<Rreq>(rreq->dupShared());
+        const uint32_t receivedDestSeqNum = outgoingRREQ->getDestSeqNum();
+        if (destRouteData) {
+            const uint32_t forwardedDestSeqNum =
+                std::max(destRouteData->getDestSeqNum(), receivedDestSeqNum);
+            if (forwardedDestSeqNum != receivedDestSeqNum) {
+                outgoingRREQ->setDestSeqNum(forwardedDestSeqNum);
+
+                // destSeqNum is part of the authenticated payload but AODV
+                // legitimately updates it while forwarding. Replace the
+                // previous signature so the next hop verifies this updated
+                // state against the forwarding node's signature.
+                clearPacketSignature(outgoingRREQ);
+            }
+        }
+        outgoingRREQ->setUnknownSeqNumFlag(false);
         forwardRREQ(outgoingRREQ, timeToLive);
     }
     else
