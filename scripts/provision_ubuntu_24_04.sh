@@ -81,7 +81,9 @@ if [[ ! -f "$OMNETPP_ROOT/setenv" ]]; then
   [[ "$extracted" == "$OMNETPP_ROOT" ]] || mv "$extracted" "$OMNETPP_ROOT"
   cd "$OMNETPP_ROOT"
   # Limit the upstream installer build to the same job count used by the lab.
-  sed -i 's/echo_run make -j16/echo_run make -j${JOBS:-4}/' install.sh
+  # Only the release runtime is required for Cmdenv simulations; skipping
+  # the unused debug build materially reduces clean-worker setup time.
+  sed -i 's/echo_run make -j16/echo_run make MODE=release -j${JOBS:-4}/' install.sh
   if [[ "$OMNETPP_HEADLESS" == "1" ]]; then ./install.sh -y --no-gui --no-3d; else ./install.sh -y; fi
 fi
 
