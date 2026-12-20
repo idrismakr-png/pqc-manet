@@ -50,6 +50,12 @@ echo "== Appendix C.2/C.3 aggregation and paired tests =="
   --unsigned "$ROOT/results/analysis/unsigned_configuration_summary.csv" \
   --output "$ROOT/results/analysis/signed_vs_unsigned_comparison.csv"
 
+echo "== Fresh reproduction vs dissertation-reported aggregate reference =="
+"$PY" "$ROOT/scripts/compare_fresh_to_reported.py" \
+  --fresh "$ROOT/results/analysis/overall_algorithm_summary.csv" \
+  --reported "$ROOT/reference_results/main_algorithm_summary_reported.csv" \
+  --output "$ROOT/results/analysis/fresh_vs_reported_main_summary.csv"
+
 echo "== Appendix C.4 crypto-energy reconciliation =="
 "$PY" "$ROOT/scripts/analyze_crypto_energy.py" \
   --input "$ROOT/results/main_authenticated/raw" \
