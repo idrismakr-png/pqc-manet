@@ -1,58 +1,60 @@
 #!/usr/bin/env python3
-"""Analyse the separate 50 Mbps multi-traffic AODV dataset.
-
-UDP source/sink scalars provide PDR and payload throughput; PingApp provides
-RTT. UDP throughput is normalised over the documented 290-second active
-window (5–295 s), and routing overhead is normalised by UDP packets delivered.
-"""
+"""Analyse supplementary 50 Mbps AODV runs; keep UDP and PingApp metrics separate."""
 from __future__ import annotations
+
 import argparse
 import csv
 import math
 import re
-from pathlib import Path
 from collections import defaultdict
+from pathlib import Path
 
 NUMBER = r"[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?"
-SCALAR = re.compile(
+SCALAR_RE = re.compile(
     rf'^scalar\s+(\S+)\s+(?:"([^"]+)"|(\S+))\s+({NUMBER})\s*$'
 )
-STATISTIC = re.compile(
+STATISTIC_RE = re.compile(
     r'^statistic\s+(\S+)\s+(?:"([^"]+)"|(\S+))\s*$'
 )
-FIELD = re.compile(rf'^field\s+(\S+)\s+({NUMBER})\s*$')
-CONFIG = re.compile(r"HighBW50_(ECDSA|MLDSA44|MLDSA65|Unsigned)")
-UDP_ACTIVE_DURATION = 290.0
+FIELD_RE = re.compile(rf'^field\s+(\S+)\s+({NUMBER})\s*$')
+CONFIG_RE = re.compile(r"HighBW50_(ECDSA|MLDSA44|MLDSA65|Unsigned)")
+UDP_ACTIVE_DURATION_S = 290.0  # UDP BasicApp runs from 5 s to 295 s.
+SIMULATION_DURATION_S = 300.0
 
 
-def parse(path: Path) -> dict:
-    data = defaultdict(list)
-    ping_rtt_means_ms = []
-    current_statistic = None
+def parse_sca(path: Path) -> dict[str, float]:
+    """Parse one .sca file, including INET's statistic/field RTT format."""
+    data: dict[tuple[str, str], list[float]] = defaultdict(list)
+    rtt_stat_means_ms: list[float] = []
+    current_statistic: tuple[str, str] | None = None
 
-    for raw in path.read_text(errors="replace").splitlines():
-        line = raw.strip()
-        stat = STATISTIC.match(line)
-        if stat:
-            module, quoted_name, bare_name = stat.groups()
-            statistic_name = quoted_name if quoted_name is not None else bare_name
-            current_statistic = (module, statistic_name)
+    for raw_line in path.read_text(errors="replace").splitlines():
+        line = raw_line.strip()
+
+        stat_match = STATISTIC_RE.match(line)
+        if stat_match:
+            module, quoted_name, bare_name = stat_match.groups()
+            current_statistic = (
+                module,
+                quoted_name if quoted_name is not None else bare_name,
+            )
             continue
 
-        field = FIELD.match(line)
-        if field and current_statistic is not None:
-            field_name, field_value = field.groups()
+        field_match = FIELD_RE.match(line)
+        if field_match and current_statistic is not None:
+            field_name, field_value = field_match.groups()
             module, statistic_name = current_statistic
             if field_name == "mean" and statistic_name == "rtt" and module.endswith("app[0]"):
-                ping_rtt_means_ms.append(float(field_value) * 1000.0)
+                # INET records PingApp RTT in seconds inside the statistic block.
+                rtt_stat_means_ms.append(float(field_value) * 1000.0)
             continue
 
-        scalar = SCALAR.match(line)
-        if scalar:
+        scalar_match = SCALAR_RE.match(line)
+        if scalar_match:
             current_statistic = None
-            module, quoted_name, bare_name, value = scalar.groups()
-            name = quoted_name if quoted_name is not None else bare_name
-            data[(module, name)].append(float(value))
+            module, quoted_name, bare_name, raw_value = scalar_match.groups()
+            metric_name = quoted_name if quoted_name is not None else bare_name
+            data[(module, metric_name)].append(float(raw_value))
 
     def get(module: str, metric: str) -> float:
         values = data.get((module, metric), [])
@@ -60,81 +62,95 @@ def parse(path: Path) -> dict:
 
     def sum_suffix(suffix: str, metric: str) -> float:
         return sum(
-            values[-1] for (module, name), values in data.items()
+            values[-1]
+            for (module, name), values in data.items()
             if module.endswith(suffix) and name == metric
         )
 
     ping_module = "AODVNetwork.host[0].app[0]"
-    udp_source = "AODVNetwork.host[1].app[0]"
-    udp_sink = "AODVNetwork.host[49].app[0]"
+    udp_source_module = "AODVNetwork.host[1].app[0]"
+    udp_sink_module = "AODVNetwork.host[49].app[0]"
 
     ping_sent = get(ping_module, "Pings sent")
     ping_received = get(ping_module, "pingRxSeq:count")
-    legacy_rtt = get(ping_module, "rttMeanMs")
-    if math.isfinite(legacy_rtt):
-        rtt = legacy_rtt
-    elif ping_rtt_means_ms:
-        rtt = sum(ping_rtt_means_ms) / len(ping_rtt_means_ms)
+    rtt_scalar_ms = get(ping_module, "rttMeanMs")
+    if math.isfinite(rtt_scalar_ms):
+        rtt_mean_ms = rtt_scalar_ms
+    elif rtt_stat_means_ms:
+        rtt_mean_ms = sum(rtt_stat_means_ms) / len(rtt_stat_means_ms)
     else:
-        rtt = get(ping_module, "rtt:mean") * 1000.0
+        rtt_legacy_mean_s = get(ping_module, "rtt:mean")
+        rtt_mean_ms = (
+            rtt_legacy_mean_s * 1000.0
+            if math.isfinite(rtt_legacy_mean_s)
+            else math.nan
+        )
 
-    udp_sent = get(udp_source, "packetSent:count")
-    udp_received = get(udp_sink, "packetReceived:count")
-    udp_received_bytes = get(udp_sink, "packetReceived:sum(packetBytes)")
+    udp_sent = get(udp_source_module, "packetSent:count")
+    udp_received = get(udp_sink_module, "packetReceived:count")
+    udp_received_bytes = get(udp_sink_module, "packetReceived:sum(packetBytes)")
 
-    residual = [
+    residual_energy_j = [
         values[-1]
         for (module, metric), values in data.items()
         if module.endswith(".energyStorage") and metric == "residualEnergyCapacity:last"
     ]
-    energy = 100.0 - sum(residual) / len(residual) if residual else math.nan
+    energy_consumed_j_per_node = (
+        100.0 - sum(residual_energy_j) / len(residual_energy_j)
+        if residual_energy_j
+        else math.nan
+    )
 
-    rreq = sum_suffix(".aodv", "routing.totalRreqSent")
-    rrep = sum_suffix(".aodv", "routing.totalRrepSent")
-    rerr = sum_suffix(".aodv", "routing.totalRerrSent")
+    rreq_sent = sum_suffix(".aodv", "routing.totalRreqSent")
+    rrep_sent = sum_suffix(".aodv", "routing.totalRrepSent")
+    rerr_sent = sum_suffix(".aodv", "routing.totalRerrSent")
     sign_count = sum_suffix(".aodv", "pqc.totalSignCount")
     verify_count = sum_suffix(".aodv", "pqc.totalVerifyCount")
     verify_failures = sum_suffix(".aodv", "pqc.totalVerifyFailures")
-    sign_us = sum_suffix(".aodv", "pqc.totalSignTimeUs")
-    verify_us = sum_suffix(".aodv", "pqc.totalVerifyTimeUs")
-    crypto_energy = sum_suffix(".aodv", "pqc.totalCryptoEnergyJ")
+    sign_time_us = sum_suffix(".aodv", "pqc.totalSignTimeUs")
+    verify_time_us = sum_suffix(".aodv", "pqc.totalVerifyTimeUs")
+    crypto_energy_j = sum_suffix(".aodv", "pqc.totalCryptoEnergyJ")
 
     return {
         "ping_sent": ping_sent,
         "ping_received": ping_received,
         "ping_pdr_pct": (
             100.0 * ping_received / ping_sent
-            if ping_sent and not math.isnan(ping_sent) else math.nan
+            if ping_sent > 0 and math.isfinite(ping_sent) and math.isfinite(ping_received)
+            else math.nan
         ),
-        "rtt_mean_ms": rtt,
+        "rtt_mean_ms": rtt_mean_ms,
         "udp_sent": udp_sent,
         "udp_received": udp_received,
         "udp_pdr_pct": (
             100.0 * udp_received / udp_sent
-            if udp_sent and not math.isnan(udp_sent) else math.nan
+            if udp_sent > 0 and math.isfinite(udp_sent) and math.isfinite(udp_received)
+            else math.nan
         ),
         "udp_received_bytes": udp_received_bytes,
         "udp_throughput_kbps": (
-            udp_received_bytes * 8.0 / UDP_ACTIVE_DURATION / 1000.0
-            if not math.isnan(udp_received_bytes) else math.nan
+            udp_received_bytes * 8.0 / UDP_ACTIVE_DURATION_S / 1000.0
+            if math.isfinite(udp_received_bytes)
+            else math.nan
         ),
-        "avg_energy_consumed_j_per_node": energy,
-        "energy_nodes_sampled": len(residual),
-        "routing_rreq_sent": rreq,
-        "routing_rrep_sent": rrep,
-        "routing_rerr_sent": rerr,
+        "avg_energy_consumed_j_per_node": energy_consumed_j_per_node,
+        "energy_nodes_sampled": float(len(residual_energy_j)),
+        "routing_rreq_sent": rreq_sent,
+        "routing_rrep_sent": rrep_sent,
+        "routing_rerr_sent": rerr_sent,
         "routing_overhead_ratio_per_delivered_udp_packet": (
-            (rreq + rrep + rerr) / udp_received
-            if udp_received and not math.isnan(udp_received) else math.nan
+            (rreq_sent + rrep_sent + rerr_sent) / udp_received
+            if udp_received > 0 and math.isfinite(udp_received)
+            else math.nan
         ),
         "pqc_sign_count": sign_count,
         "pqc_verify_count": verify_count,
         "pqc_verify_failures": verify_failures,
-        "pqc_total_sign_time_us": sign_us,
-        "pqc_total_verify_time_us": verify_us,
-        "pqc_avg_sign_us": sign_us / sign_count if sign_count else math.nan,
-        "pqc_avg_verify_us": verify_us / verify_count if verify_count else math.nan,
-        "pqc_total_crypto_energy_j": crypto_energy,
+        "pqc_total_sign_time_us": sign_time_us,
+        "pqc_total_verify_time_us": verify_time_us,
+        "pqc_avg_sign_us": sign_time_us / sign_count if sign_count > 0 else math.nan,
+        "pqc_avg_verify_us": verify_time_us / verify_count if verify_count > 0 else math.nan,
+        "pqc_total_crypto_energy_j": crypto_energy_j,
     }
 
 
@@ -142,100 +158,114 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--input", default="results/high_bandwidth_50mbps/raw")
     parser.add_argument("--output-dir", default="results/high_bandwidth_50mbps/analysis")
-    parser.add_argument("--allow-partial", action="store_true",
-                        help="permit incomplete datasets for a smoke test")
+    parser.add_argument(
+        "--allow-partial",
+        action="store_true",
+        help="permit an incomplete data set for a smoke test",
+    )
     args = parser.parse_args()
 
-    base = Path(args.input)
-    files = sorted(base.glob("HighBW50_*/HighBW50_*.sca"))
-    if not files:
-        raise SystemExit(f"No high-bandwidth .sca files found under {base}")
+    input_root = Path(args.input)
+    files = sorted(input_root.glob("HighBW50_*/HighBW50_*.sca"))
+    rows: list[dict[str, object]] = []
 
-    rows = []
-    for file in files:
-        match = CONFIG.search(file.stem)
-        if not match:
-            continue
-        key = match.group(1)
-        algorithm = {"MLDSA44": "ML-DSA-44", "MLDSA65": "ML-DSA-65"}.get(key, key)
-        repetition = re.search(r"_rep(\d+)", file.stem)
-        if not repetition:
+    for path in files:
+        config_match = CONFIG_RE.search(path.stem)
+        repetition_match = re.search(r"_rep(\d+)", path.stem)
+        if not config_match or not repetition_match:
             continue
 
-        metrics = parse(file)
+        short_name = config_match.group(1)
+        algorithm = {
+            "MLDSA44": "ML-DSA-44",
+            "MLDSA65": "ML-DSA-65",
+        }.get(short_name, short_name)
+        metrics = parse_sca(path)
+
         if metrics["energy_nodes_sampled"] != 50:
             raise SystemExit(
-                f"{file}: expected 50 final energy samples, found {metrics['energy_nodes_sampled']}"
+                f"{path}: expected 50 final energy samples, "
+                f"found {metrics['energy_nodes_sampled']}"
             )
-        if not math.isfinite(metrics["udp_pdr_pct"]) or not (0.0 <= metrics["udp_pdr_pct"] <= 100.0):
-            raise SystemExit(f"{file}: invalid UDP PDR")
+        if not math.isfinite(metrics["udp_pdr_pct"]) or not 0.0 <= metrics["udp_pdr_pct"] <= 100.0:
+            raise SystemExit(f"{path}: invalid UDP PDR")
         if metrics["udp_received"] <= 0:
-            raise SystemExit(f"{file}: no UDP packets received")
+            raise SystemExit(f"{path}: no UDP packets received")
         if not math.isfinite(metrics["rtt_mean_ms"]):
-            raise SystemExit(f"{file}: PingApp RTT statistic is missing")
+            raise SystemExit(f"{path}: PingApp RTT statistic is missing")
 
-        rows.append({
-            "sca_file": str(file),
-            "configuration": f"HighBW50_{key}",
-            "algorithm": algorithm,
-            "rep": int(repetition.group(1)),
-            **metrics,
-        })
+        rows.append(
+            {
+                "sca_file": str(path),
+                "configuration": f"HighBW50_{short_name}",
+                "algorithm": algorithm,
+                "rep": int(repetition_match.group(1)),
+                **metrics,
+            }
+        )
 
     expected = {
-        (name, rep)
-        for name in ("ECDSA", "MLDSA44", "MLDSA65", "Unsigned")
+        (algorithm, rep)
+        for algorithm in ("ECDSA", "MLDSA44", "MLDSA65", "Unsigned")
         for rep in (1, 2, 3)
     }
     observed = {
-        (row["configuration"].replace("HighBW50_", ""), row["rep"])
+        (str(row["configuration"]).replace("HighBW50_", ""), int(row["rep"]))
         for row in rows
     }
     missing = sorted(expected - observed)
-    if not args.allow_partial and missing:
-        raise SystemExit(f"Expected 12 high-bandwidth runs; missing {missing}")
     if not rows:
-        raise SystemExit(f"No parsable high-bandwidth outputs found under {base}")
+        raise SystemExit(f"No high-bandwidth .sca files found under {input_root}")
+    if missing and not args.allow_partial:
+        raise SystemExit(f"Expected 12 high-bandwidth runs; missing {missing}")
 
-    output = Path(args.output_dir)
-    output.mkdir(parents=True, exist_ok=True)
+    output_dir = Path(args.output_dir)
+    output_dir.mkdir(parents=True, exist_ok=True)
 
-    with (output / "highbw_per_repetition.csv").open("w", newline="") as handle:
-        writer = csv.DictWriter(handle, fieldnames=list(rows[0].keys()))
+    per_rep_path = output_dir / "highbw_per_repetition.csv"
+    with per_rep_path.open("w", newline="") as output:
+        writer = csv.DictWriter(output, fieldnames=list(rows[0].keys()))
         writer.writeheader()
         writer.writerows(rows)
 
-    metrics = [
+    metric_names = [
         name for name in rows[0]
         if name not in ("sca_file", "configuration", "algorithm", "rep")
     ]
-    summary = []
+    summaries: list[dict[str, object]] = []
     for algorithm in ("ECDSA", "ML-DSA-44", "ML-DSA-65", "Unsigned"):
         group = [row for row in rows if row["algorithm"] == algorithm]
         if not group:
             continue
-        item = {"algorithm": algorithm, "n_repetitions": len(group)}
-        for metric in metrics:
+        summary: dict[str, object] = {
+            "algorithm": algorithm,
+            "n_repetitions": len(group),
+        }
+        for metric in metric_names:
             values = [
-                float(row[metric]) for row in group
+                float(row[metric])
+                for row in group
                 if row[metric] is not None and math.isfinite(float(row[metric]))
             ]
             mean = sum(values) / len(values) if values else math.nan
             sd = (
-                sum((value - mean) ** 2 for value in values) / (len(values) - 1)
-            ) ** 0.5 if len(values) > 1 else math.nan
-            item[metric + "_mean"] = mean
-            item[metric + "_sd"] = sd
-        summary.append(item)
+                math.sqrt(sum((value - mean) ** 2 for value in values) / (len(values) - 1))
+                if len(values) > 1
+                else math.nan
+            )
+            summary[f"{metric}_mean"] = mean
+            summary[f"{metric}_sd"] = sd
+        summaries.append(summary)
 
-    with (output / "highbw_summary_mean_sd.csv").open("w", newline="") as handle:
-        writer = csv.DictWriter(handle, fieldnames=list(summary[0].keys()))
+    summary_path = output_dir / "highbw_summary_mean_sd.csv"
+    with summary_path.open("w", newline="") as output:
+        writer = csv.DictWriter(output, fieldnames=list(summaries[0].keys()))
         writer.writeheader()
-        writer.writerows(summary)
+        writer.writerows(summaries)
 
-    print(f"Saved {len(rows)} high-bandwidth replications to {output}")
+    print(f"Saved {len(rows)} high-bandwidth replications to {output_dir}")
     if missing:
-        print(f"PARTIAL smoke dataset: {len(missing)} of 12 runs are missing: {missing}")
+        print(f"PARTIAL smoke dataset; {len(missing)} of 12 replications missing: {missing}")
     else:
         print("PASS: 4 configurations x 3 repetitions = 12 runs")
 
