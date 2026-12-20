@@ -145,12 +145,11 @@ class FigureRegenerationTests(unittest.TestCase):
                         "test_id": case_ids,
                         "signature_bytes": [2420] * 24,
                         "expected_verification": [
-                            "REJECTED" if test_id in diverged else "ACCEPTED"
+                            "ACCEPTED" if test_id in {"S1a", "S6a", "T1"} else "REJECTED"
                             for test_id in case_ids
                         ],
                         "actual_verification": [
-                            "ACCEPTED" if test_id in diverged else
-                            ("REJECTED" if test_id in {"S2a", "S2b", "S2c", "S2d", "S3", "S4", "S5c", "S5d", "T2", "T7", "T8"} else "ACCEPTED")
+                            "ACCEPTED" if test_id in diverged or test_id in {"S1a", "S6a", "T1"} else "REJECTED"
                             for test_id in case_ids
                         ],
                         "test_pass": [test_id not in diverged for test_id in case_ids],
