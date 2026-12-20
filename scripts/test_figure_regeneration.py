@@ -16,6 +16,9 @@ class FigureRegenerationTests(unittest.TestCase):
     def test_appendix_c3_outputs(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
+            results_root = root / "results"
+            analysis_dir = results_root / "analysis"
+            analysis_dir.mkdir(parents=True)
             scenario_levels = {
                 "ScenarioA": ["25", "50", "75", "100"],
                 "ScenarioB": ["00", "05", "10", "15", "20"],
@@ -71,21 +74,21 @@ class FigureRegenerationTests(unittest.TestCase):
                         "t_stat": 2.5, "p_value": 0.02, "significant_p05": True,
                     })
             tests = pd.DataFrame(test_rows)
-            per.to_csv(root / "per_configuration_summary.csv", index=False)
-            overall.to_csv(root / "overall_algorithm_summary.csv", index=False)
-            tests.to_csv(root / "paired_t_tests.csv", index=False)
+            per.to_csv(analysis_dir / "per_configuration_summary.csv", index=False)
+            overall.to_csv(analysis_dir / "overall_algorithm_summary.csv", index=False)
+            tests.to_csv(analysis_dir / "paired_t_tests.csv", index=False)
 
-            loaded_per, loaded_overall, loaded_tests = load_inputs(root)
-            export_appendix_tables(loaded_per, loaded_overall, loaded_tests, root)
-            self.assertEqual(len(pd.read_csv(root / "summary_means_ci.csv")), 39)
-            self.assertEqual(len(pd.read_csv(root / "table_ScenarioA.csv")), 12)
-            self.assertEqual(len(pd.read_csv(root / "table_ScenarioB.csv")), 15)
-            self.assertEqual(len(pd.read_csv(root / "table_ScenarioC.csv")), 12)
-            self.assertEqual(len(pd.read_csv(root / "table_overall.csv")), 3)
-            self.assertEqual(len(pd.read_csv(root / "table_ttests.csv")), 21)
+            loaded_per, loaded_overall, loaded_tests = load_inputs(analysis_dir)
+            export_appendix_tables(loaded_per, loaded_overall, loaded_tests, analysis_dir)
+            self.assertEqual(len(pd.read_csv(analysis_dir / "summary_means_ci.csv")), 39)
+            self.assertEqual(len(pd.read_csv(analysis_dir / "table_ScenarioA.csv")), 12)
+            self.assertEqual(len(pd.read_csv(analysis_dir / "table_ScenarioB.csv")), 15)
+            self.assertEqual(len(pd.read_csv(analysis_dir / "table_ScenarioC.csv")), 12)
+            self.assertEqual(len(pd.read_csv(analysis_dir / "table_overall.csv")), 3)
+            self.assertEqual(len(pd.read_csv(analysis_dir / "table_ttests.csv")), 21)
 
             # Chapter Four Figure 4.15 uses its separate four-algorithm, 3-repetition data.
-            highbw_dir = root / "high_bandwidth_50mbps" / "analysis"
+            highbw_dir = results_root / "high_bandwidth_50mbps" / "analysis"
             highbw_dir.mkdir(parents=True)
             highbw_metrics = [
                 "udp_pdr_pct", "rtt_mean_ms", "udp_throughput_kbps",
@@ -103,7 +106,7 @@ class FigureRegenerationTests(unittest.TestCase):
 
             # Figure 4.16 is derived from the two Appendix E case-result CSVs.
             for experiment, passed in (("experiment_A", 24), ("experiment_B", 14)):
-                security_dir = root / "security" / experiment
+                security_dir = results_root / "security" / experiment
                 security_dir.mkdir(parents=True)
                 pd.DataFrame({
                     "test_id": [f"T{i:02d}" for i in range(24)],
@@ -116,7 +119,7 @@ class FigureRegenerationTests(unittest.TestCase):
 
             output = root / "figures"
             generate_figures(loaded_per, loaded_overall, output)
-            generate_supplementary_figures(root, output)
+            generate_supplementary_figures(analysis_dir, output)
             expected = {
                 "fig1_pdr_vs_density.png", "fig2_pdr_vs_mobility.png",
                 "fig3_pdr_vs_traffic.png", "fig4_delay_vs_density.png",
