@@ -33,7 +33,11 @@ class ScaMetricTests(unittest.TestCase):
         path = self.write_temp("""\
 scalar AODVNetwork.host[0].app[0] "Pings sent" 100
 scalar AODVNetwork.host[0].app[0] pingRxSeq:count 80
-statistic AODVNetwork.host[0].app[0] rtt
+statistic AODVNetwork.host[0].app[0] rtt:histogram
+field count 80
+field mean 0.900
+field stddev 0.010
+statistic AODVNetwork.host[0].app[0] rtt:stats
 field count 80
 field mean 0.125
 field stddev 0.010
@@ -87,7 +91,10 @@ scalar AODVNetwork.host[0].energyStorage residualEnergyCapacity:last 99.0
         lines = [
             'scalar AODVNetwork.host[0].app[0] "Pings sent" 100',
             'scalar AODVNetwork.host[0].app[0] pingRxSeq:count 90',
-            'statistic AODVNetwork.host[0].app[0] rtt',
+            'statistic AODVNetwork.host[0].app[0] rtt:histogram',
+            'field count 90',
+            'field mean 0.900',
+            'statistic AODVNetwork.host[0].app[0] rtt:stats',
             'field count 90',
             'field mean 0.250',
             'scalar AODVNetwork.host[1].app[0] packetSent:count 10',
