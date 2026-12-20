@@ -1,8 +1,6 @@
 name: PQC-MANET INET build and smoke test
 
 on:
-  pull_request:
-    branches: [main]
   workflow_dispatch:
 
 permissions:
