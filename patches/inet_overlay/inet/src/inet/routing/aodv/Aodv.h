@@ -219,6 +219,7 @@ class INET_API Aodv : public RoutingProtocolBase, public NetfilterBase::HookBase
     /* Research cryptographic helpers */
     std::vector<uint8_t> serializeAodvMessage(const Ptr<AodvControlPacket>& pkt) const;
     void signOutgoingPacket(const Ptr<AodvControlPacket>& pkt);
+    void clearPacketSignature(const Ptr<AodvControlPacket>& pkt);
     bool verifyIncomingPacket(const Ptr<AodvControlPacket>& pkt);
     void accountCryptoEnergy(double durationUs);
 
