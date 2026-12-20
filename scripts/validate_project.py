@@ -318,7 +318,30 @@ for token in ("case RREQ:", "case RREP:", "case RERR:", "case RREPACK:", "pkt->g
 rrepack_case = signing.split("case RREPACK:", 1)[1].split("default:", 1)[0]
 assert "supportedForSigning = true" not in rrepack_case, "RREP-ACK must remain unsigned"
 
+# AODV may update the authenticated RREQ destination sequence number during
+# forwarding. The old signature/key extension must be removed before the
+# forwarding node signs the modified copy, and the old received packet remains
+# untouched.
+clear_signature = cpp_function_body(aodv_source, "void Aodv::clearPacketSignature(")
+for token in (
+    "pkt->setSignatureArraySize(0)",
+    "pkt->setPublicKeyArraySize(0)",
+    "pkt->getChunkLength() - extensionLength",
+):
+    assert token in clear_signature, f"Signature replacement is missing {token}"
 rreq_handler = cpp_function_body(aodv_source, "void Aodv::handleRREQ(")
+forwarding = rreq_handler.split("if (timeToLive > 0", 1)[1].split("\n    }\n    else", 1)[0]
+for token in (
+    "auto outgoingRREQ = dynamicPtrCast<Rreq>(rreq->dupShared())",
+    "forwardedDestSeqNum != receivedDestSeqNum",
+    "outgoingRREQ->setDestSeqNum(forwardedDestSeqNum)",
+    "clearPacketSignature(outgoingRREQ)",
+    "forwardRREQ(outgoingRREQ, timeToLive)",
+):
+    assert token in forwarding, f"RREQ forwarding authentication fix is missing {token}"
+assert forwarding.index("clearPacketSignature(outgoingRREQ)") < forwarding.index("forwardRREQ(outgoingRREQ"), (
+    "Modified RREQ must be re-signed by sendAODVPacket before transmission"
+)
 rrep_handler = cpp_function_body(aodv_source, "void Aodv::handleRREP(")
 rerr_handler = cpp_function_body(aodv_source, "void Aodv::handleRERR(")
 assert "verifyIncomingPacket(rreq)" in rreq_handler, "Incoming RREQ verification is missing"
