@@ -203,8 +203,14 @@ def main() -> None:
             raise SystemExit(f"{path}: no UDP packets received")
         if metrics["udp_received_bytes"] != metrics["udp_received"] * 512:
             raise SystemExit(f"{path}: UDP received bytes do not match 512-byte payload accounting")
-        if not math.isfinite(metrics["avg_energy_consumed_j_per_node"]):
-            raise SystemExit(f"{path}: invalid residual-energy measurement")
+        if (
+            not math.isfinite(metrics["avg_energy_consumed_j_per_node"])
+            or metrics["avg_energy_consumed_j_per_node"] <= 0
+        ):
+            raise SystemExit(
+                f"{path}: radio/crypto energy is not being consumed; "
+                "check radio energySourceModule binding"
+            )
         if not math.isfinite(metrics["rtt_mean_ms"]):
             raise SystemExit(f"{path}: PingApp RTT statistic is missing")
         if algorithm != "Unsigned":
