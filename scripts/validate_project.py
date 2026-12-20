@@ -152,7 +152,7 @@ for general_label, general_body in (
     assert "*.numHosts = 50" in general_body, f"{general_label}: fixed node reference must be 50"
     assert "**.mobility.speed = 10 mps" in general_body, f"{general_label}: fixed speed reference must be 10 m/s"
     assert "*.host[0].app[0].sendInterval = 0.25s" in general_body, f"{general_label}: fixed traffic reference must be 4 pps"
-    assert "**.host[*].mobility.typename = \\"MassMobility\\"" in general_body
+    assert '**.host[*].mobility.typename = "MassMobility"' in general_body
     assert "**.host[*].mobility.changeInterval = normal(5s, 0.1s)" in general_body
     assert "**.host[*].mobility.angleDelta = normal(0deg, 30deg)" in general_body
     for area_axis in ("X", "Y"):
