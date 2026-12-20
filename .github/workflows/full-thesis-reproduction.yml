@@ -18,14 +18,14 @@ permissions:
 
 concurrency:
   group: pqc-manet-full-thesis-campaign
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   full-thesis-campaign:
     runs-on: ubuntu-24.04
     timeout-minutes: 350
     env:
-      JOBS: "2"
+      JOBS: "4"
       OMNETPP_HEADLESS: "1"
     steps:
       - name: Check out research project
@@ -34,13 +34,41 @@ jobs:
       - name: Record exact source revision
         run: git rev-parse HEAD
 
+      - name: Restore pinned OMNeT++ / INET / crypto toolchain
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/omnetpp-6.3.0
+            ~/inet-4.6.0
+            ~/.local/openssl-3.0.13
+            ~/.local/liboqs-0.11.0
+            ~/.cache/pqc-manet-build
+          key: pqc-manet-ubuntu24-cmdenv-runtime-v1-omnetpp6.3-inet4.6-${{ hashFiles('environment/toolchain.lock.json') }}
+          restore-keys: |
+            pqc-manet-ubuntu24-cmdenv-runtime-v1-omnetpp6.3-inet4.6-
+
       - name: Provision pinned simulation and cryptographic toolchain
         run: bash scripts/provision_ubuntu_24_04.sh
+
+      - name: Save pinned toolchain cache
+        if: success()
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/omnetpp-6.3.0
+            ~/inet-4.6.0
+            ~/.local/openssl-3.0.13
+            ~/.local/liboqs-0.11.0
+            ~/.cache/pqc-manet-build
+          key: pqc-manet-ubuntu24-cmdenv-runtime-v1-omnetpp6.3-inet4.6-${{ hashFiles('environment/toolchain.lock.json') }}
 
       - name: Validate manuscript-aligned experimental matrix
         run: |
           source scripts/activate_lab.sh
           python3 scripts/validate_project.py
+
+      - name: Run scalar parser regression tests
+        run: python3 -m unittest discover -s tests -v
 
       - name: Run representative smoke tests and verifier validation
         run: bash scripts/run_aodv_smoke.sh
