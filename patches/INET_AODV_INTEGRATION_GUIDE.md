@@ -10,6 +10,7 @@ The repository contains a complete **reconstructed source overlay** for the diss
 - ISignatureScheme.h, ECDSAScheme.*, DilithiumScheme.*: wrapper interface and ECDSA-secp256k1 / liboqs ML-DSA implementations.
 - Aodv.h and Aodv.cc: initialise a node-local key pair; serialize and sign outgoing RREQ/RREP/RERR; carry the signature and public key; verify incoming RREQ and RREP; collect routing and cryptographic counters; estimate crypto energy using the 100 mW CPU assumption.
 - SimpleEpEnergyStorage.h/.cc: adds drainBy(double amountJoules), clamping at zero and rescheduling the energy-storage timer.
+- The simulation INIs set `wlan[*].radio.energySourceModule = "^.^.energyStorage"`. INET's `Radio.ned` propagates that resolved absolute path to its `energyConsumer` submodule, ensuring every radio-state power draw is charged to its containing AODV node's energy storage.
 
 ## Signed payload fields
 
