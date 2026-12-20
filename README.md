@@ -1,4 +1,4 @@
-# PQC-MANET experimental project — reconstructed from latest dissertation
+# PQC-MANET experimental project: reconstructed from latest dissertation
 
 This package rebuilds the research experiment files around the latest uploaded MPhil dissertation. It is a reconstructed source overlay and run/analysis toolkit; it is **not** a recovered copy of the old WSL filesystem or a complete INET source checkout.
 
