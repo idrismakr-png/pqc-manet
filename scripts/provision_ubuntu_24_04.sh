@@ -84,7 +84,14 @@ if [[ ! -f "$OMNETPP_ROOT/setenv" ]]; then
   # Only the release runtime is required for Cmdenv simulations; skipping
   # the unused debug build materially reduces clean-worker setup time.
   sed -i 's/echo_run make -j16/echo_run make MODE=release -j${JOBS:-4}/' install.sh
+  # The OMNeT++ configure script prefers Clang by default when installed.
+  # On the two-core GitHub runner, a fresh Clang build spent too long in
+  # scave compilation. GCC is fully supported and is installed above.
+  export PREFER_CLANG=no
+  export CC=gcc
+  export CXX=g++
   if [[ "$OMNETPP_HEADLESS" == "1" ]]; then ./install.sh -y --no-gui --no-3d; else ./install.sh -y; fi
+  unset PREFER_CLANG CC CXX
 fi
 
 # INET 4.6.0 is the compatible framework version stated in the dissertation.
