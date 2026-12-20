@@ -142,6 +142,85 @@ assert '*.host[1].app[0].startTime = 5s' in high_ini
 assert '*.host[1].app[0].stopTime = 295s' in high_ini
 assert '*.host[49].app[0].localPort = 5000' in high_ini
 
+# Validate the actual one-factor-at-a-time values, not only the config names.
+main_general = main_ini.split("[Config ", 1)[0]
+unsigned_general = unsigned_ini.split("[Config ", 1)[0]
+for general_label, general_body in (
+    ("authenticated", main_general),
+    ("unsigned", unsigned_general),
+):
+    assert "*.numHosts = 50" in general_body, f"{general_label}: fixed node reference must be 50"
+    assert "**.mobility.speed = 10 mps" in general_body, f"{general_label}: fixed speed reference must be 10 m/s"
+    assert "*.host[0].app[0].sendInterval = 0.25s" in general_body, f"{general_label}: fixed traffic reference must be 4 pps"
+    assert "**.host[*].mobility.typename = \\"MassMobility\\"" in general_body
+    assert "**.host[*].mobility.changeInterval = normal(5s, 0.1s)" in general_body
+    assert "**.host[*].mobility.angleDelta = normal(0deg, 30deg)" in general_body
+    for area_axis in ("X", "Y"):
+        assert f"**.mobility.constraintAreaMax{area_axis} = 1000m" in general_body
+        assert f"**.mobility.constraintAreaMin{area_axis} = 0m" in general_body
+    assert "**.aodv.activeRouteTimeout = 3s" in general_body
+
+def require_line(block, line, label):
+    assert line in block, f"{label}: expected setting not found: {line}"
+
+def check_algorithm_children(scenario, level):
+    base_name = f"{scenario}_{level}_ECDSA"
+    base = config_block(main_ini, base_name)
+    require_line(base, '**.cryptoAlgorithm = "ECDSA"', base_name)
+    require_line(base, "**.pqcEnabled = true", base_name)
+    for algorithm in ("Dilithium2", "Dilithium3"):
+        name = f"{scenario}_{level}_{algorithm}"
+        block = config_block(main_ini, name)
+        require_line(block, f"extends = {base_name}", name)
+        require_line(block, f'**.cryptoAlgorithm = "{algorithm}"', name)
+
+for nodes in (25, 50, 75, 100):
+    level = str(nodes)
+    main_block = config_block(main_ini, f"ScenarioA_{level}_ECDSA")
+    unsigned_block = config_block(unsigned_ini, f"Unsigned_ScenarioA_{level}")
+    destination = nodes - 1
+    for label, block in (
+        (f"ScenarioA_{nodes}_ECDSA", main_block),
+        (f"Unsigned_ScenarioA_{nodes}", unsigned_block),
+    ):
+        require_line(block, f"*.numHosts = {nodes}", label)
+        require_line(block, f'*.host[0].app[0].destAddr = "host[{destination}](ipv4)"', label)
+    require_line(unsigned_block, "**.mobility.speed = 10 mps", f"Unsigned_ScenarioA_{nodes}")
+    require_line(unsigned_block, "*.host[0].app[0].sendInterval = 0.25s", f"Unsigned_ScenarioA_{nodes}")
+    check_algorithm_children("ScenarioA", level)
+
+for speed in (0, 5, 10, 15, 20):
+    level = f"{speed:02d}"
+    main_block = config_block(main_ini, f"ScenarioB_{level}_ECDSA")
+    require_line(main_block, "*.numHosts = 50", f"ScenarioB_{level}")
+    require_line(main_block, f"**.mobility.speed = {speed} mps", f"ScenarioB_{level}")
+    require_line(main_block, '*.host[0].app[0].destAddr = "host[49](ipv4)"', f"ScenarioB_{level}")
+    unsigned_name = "Unsigned_ScenarioA_50" if speed == 10 else f"Unsigned_ScenarioB_{level}"
+    unsigned_block = config_block(unsigned_ini, unsigned_name)
+    require_line(unsigned_block, "*.numHosts = 50", unsigned_name)
+    require_line(unsigned_block, f"**.mobility.speed = {speed} mps", unsigned_name)
+    require_line(unsigned_block, "*.host[0].app[0].sendInterval = 0.25s", unsigned_name)
+    require_line(unsigned_block, '*.host[0].app[0].destAddr = "host[49](ipv4)"', unsigned_name)
+    check_algorithm_children("ScenarioB", level)
+
+for rate, interval in ((1, "1s"), (2, "0.5s"), (4, "0.25s"), (8, "0.125s")):
+    level = f"{rate:02d}"
+    main_block = config_block(main_ini, f"ScenarioC_{level}_ECDSA")
+    require_line(main_block, "*.numHosts = 50", f"ScenarioC_{level}")
+    require_line(main_block, "**.mobility.speed = 10 mps", f"ScenarioC_{level}")
+    require_line(main_block, f"*.host[0].app[0].sendInterval = {interval}", f"ScenarioC_{level}")
+    require_line(main_block, '*.host[0].app[0].destAddr = "host[49](ipv4)"', f"ScenarioC_{level}")
+    if rate == 4:
+        unsigned_name = "Unsigned_ScenarioA_50"
+    else:
+        unsigned_name = f"Unsigned_ScenarioC_{level}"
+    unsigned_block = config_block(unsigned_ini, unsigned_name)
+    require_line(unsigned_block, "*.numHosts = 50", unsigned_name)
+    require_line(unsigned_block, "**.mobility.speed = 10 mps", unsigned_name)
+    require_line(unsigned_block, f"*.host[0].app[0].sendInterval = {interval}", unsigned_name)
+    require_line(unsigned_block, '*.host[0].app[0].destAddr = "host[49](ipv4)"', unsigned_name)
+    check_algorithm_children("ScenarioC", level)
+
 missing_exec = [
     str(path.relative_to(ROOT))
     for path in (ROOT / "scripts").glob("*.sh")
