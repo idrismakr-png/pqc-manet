@@ -42,15 +42,23 @@ OMNeT++ 6.3.0 + INET 4.6.0
 
 The INET integration is delivered as a version-specific source overlay under `patches/inet_overlay/`. The overlay is applied to a clean INET 4.6.0 source tree by the provisioning scripts. It is a reconstruction against the official INET release, not a claim to have recovered the exact byte-for-byte contents of the lost local WSL working tree.
 
-## Verified build and smoke-test evidence
+## Verified build, smoke tests and full campaign
 
 The pinned CI build and representative smoke-test workflow completed successfully on 20 December 2026. It provisioned and compiled the OMNeT++/INET environment, checked the cryptographic wrappers, ran the Appendix E verifier tests and completed representative signed, unsigned and high-bandwidth AODV simulations.
 
 [View successful GitHub Actions build and smoke-test run](https://github.com/idrismakr-png/pqc-manet/actions/runs/50656557719)
 
-The evidence and its limits are recorded in [Validation status](docs/VALIDATION_STATUS.md).
+The subsequent full-campaign workflow also completed successfully on 20 December 2026:
 
-**Important:** this successful smoke-test result is not evidence that the complete 512-run campaign has been executed. The repository preserves the full campaign matrix and runner scripts for transparency and possible future use, but this front-page validation claim is limited to the build, tests and representative smoke runs. No smoke-test result should be substituted for a thesis aggregate.
+[View successful full 512-run campaign and result artifact](https://github.com/idrismakr-png/pqc-manet/actions/runs/50665349453)
+
+The campaign's output-audit script checked the expected scalar and log files for 390 authenticated, 110 unsigned and 12 supplementary high-bandwidth simulations. It also checked for empty outputs, abnormal log endings and simulation errors. The workflow then regenerated the analysis outputs and figures and uploaded the results archive.
+
+The uploaded artifact, `pqc-manet-full-thesis-reproduction`, is approximately 205 MB and is scheduled to expire on 20 March 2027. Open the Actions run above and use its **Artifacts** section to download it. The campaign ran against source revision `72844b0a737364ecff7fb04e0db66cfb4c12b011`; subsequent changes to this branch are documentation and workflow housekeeping.
+
+**Academic boundary:** this repository run is a separate reconstruction and validation record. It does not amend the MPhil manuscript already submitted for external examination, and its outputs must not be silently substituted for the results reported in that manuscript. The RREQ forwarding re-authentication behaviour and its security-model implications are documented in the integration guide and reconstruction notes.
+
+See [Validation status](docs/VALIDATION_STATUS.md) for the evidence, exact source revision and limitations.
 
 ## Build the research environment
 
