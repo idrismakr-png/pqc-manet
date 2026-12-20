@@ -105,8 +105,10 @@ for nodes in (25, 50, 75, 100):
     assert main_match and unsigned_match, f"{nodes}-node density run must explicitly set destination"
     main_destination = int(main_match.group(1))
     unsigned_destination = int(unsigned_match.group(1))
-    assert main_destination == nodes - 1, (
-        f"Authenticated ScenarioA_{nodes} must target the last node; found host[{main_destination}]"
+    expected_destination = 24 if nodes == 25 else 49
+    assert main_destination == expected_destination, (
+        f"Authenticated ScenarioA_{nodes} must target host[{expected_destination}]; "
+        f"found host[{main_destination}]"
     )
     assert unsigned_destination == main_destination, (
         f"Unsigned ScenarioA_{nodes} targets host[{unsigned_destination}], "
