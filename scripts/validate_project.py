@@ -82,6 +82,36 @@ assert "pqcEnabled = false" in unsigned_ini
 assert not re.search(r"\*\*\.pqcEnabled\s*=\s*true", unsigned_ini), "Unsigned baseline enables signatures"
 assert "**.cryptoAlgorithm = \"Dilithium2\"" in main_ini
 assert "**.cryptoAlgorithm = \"Dilithium3\"" in main_ini
+def config_block(body, name):
+    match = re.search(
+        rf"^\\[Config {re.escape(name)}\\](.*?)(?=^\\[Config |\\Z)",
+        body,
+        re.M | re.S,
+    )
+    if not match:
+        raise AssertionError(f"Missing configuration block: {name}")
+    return match.group(1)
+
+# Signed/unsigned density cases must use the same destination host.
+for nodes, destination in ((25, 24), (50, 49), (75, 49), (100, 49)):
+    for body, prefix in ((main_ini, "ScenarioA"), (unsigned_ini, "Unsigned_ScenarioA")):
+        suffix = f"{nodes}_ECDSA" if prefix == "ScenarioA" else str(nodes)
+        name = f"{prefix}_{suffix}" if prefix == "ScenarioA" else f"{prefix}_{nodes}"
+        block = config_block(body, name)
+        assert f'*.host[0].app[0].destAddr = "host[{destination}](ipv4)"' in block, (
+            f"{name}: destination host differs from authenticated density experiment"
+        )
+
+for name in (
+    "Unsigned_ScenarioB_00", "Unsigned_ScenarioB_05",
+    "Unsigned_ScenarioB_15", "Unsigned_ScenarioB_20",
+    "Unsigned_ScenarioC_01", "Unsigned_ScenarioC_02", "Unsigned_ScenarioC_08",
+):
+    block = config_block(unsigned_ini, name)
+    assert '*.host[0].app[0].destAddr = "host[49](ipv4)"' in block, (
+        f"{name}: expected fixed destination host49"
+    )
+
 assert "UdpBasicApp" in high_ini and "UdpSink" in high_ini
 assert '*.host[1].app[0].messageLength = 512B' in high_ini
 assert '*.host[1].app[0].sendInterval = 0.125s' in high_ini
