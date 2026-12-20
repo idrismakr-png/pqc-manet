@@ -11,7 +11,9 @@ from pathlib import Path
 from collections import defaultdict
 
 NUM=r"[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?"
-SCALAR=re.compile(rf'^scalar\s+(\S+)\s+(?:"([^"]+)"|(\S+))\s+({NUM})\s*
+SCALAR=re.compile(rf'^scalar\s+(\S+)\s+(?:"([^"]+)"|(\S+))\s+({NUM})\s*$')
+STATISTIC=re.compile(r'^statistic\s+(\S+)\s+(?:"([^"]+)"|(\S+))\s*$')
+FIELD=re.compile(rf'^field\s+(\S+)\s+({NUM})\s*$')
 CONF=re.compile(r"HighBW50_(ECDSA|MLDSA44|MLDSA65|Unsigned)")
 UDP_ACTIVE_DURATION=290.0  # UDP BasicApp runs from 5s to 295s
 
