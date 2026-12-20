@@ -79,6 +79,19 @@ The full runner produces:
 
 For the 50 Mbps case, PDR and payload throughput are explicitly extracted from the UDP BasicApp/UdpSink flow; UDP throughput is normalised over its active 290-second interval (5–295 s), and RTT remains a PingApp measure. Routing overhead is normalised by delivered UDP packets. This dataset is labelled separately so its UDP metrics are not confused with the main 56-byte PingApp measurements.
 
+## Regenerated Chapter Four figures
+
+After the 512-run campaign and its output audit pass, `scripts/regenerate_main_figures.py` rebuilds 20 data-driven figures from the fresh analysis outputs:
+
+- Appendix C.3: 11 figures (`fig1` through `fig8`, plus the three security/PDR, Pareto and multi-metric trade-off plots).
+- Chapter Four: Figures 4.8–4.14 (four-scheme density, traffic and mobility comparisons), Figure 4.15 (the separate 50 Mbps experiment), and Figure 4.16 (the Appendix E verifier comparison).
+
+The unsigned reference conditions for 10 m/s mobility and 4 packets/s traffic reuse the single 50-node unsigned reference condition; they are not counted as new unsigned simulations. Unsigned results remain separate from the signed paired statistical analysis.
+
+Figure 4.17 is not regenerated because the dissertation does not enumerate all eight tamper-position x-coordinates. The Chapter Four literature-comparison figures 4.18 and 4.19 are also not regenerated from simulation results. Appendix C.3 independently uses filenames containing `fig4_18` and `fig4_19`; these are retained as written in the appendix despite the List-of-Figures numbering conflict. See `docs/RECONSTRUCTION_NOTES.md`.
+
+The figure regression test uses synthetic data only to verify code paths, filenames and table exports. Synthetic fixtures are never used as simulation results or fed into thesis analysis.
+
 ## What is reconstructed versus recovered
 
 The dissertation publishes excerpts rather than a complete modified INET source tree. The INET overlay here is reconstructed against the official v4.6.0 source and implements the manuscript's packet fields, signed-field serialization, signing/verification hooks and the 100 mW cryptographic-energy debit. It is not represented as the user's exact lost local diff. The unsigned baseline matrix follows the final Appendix D.2 condition rows; the conflicting printed count in Table 3.10 is documented rather than concealed.
