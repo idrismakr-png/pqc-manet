@@ -194,10 +194,24 @@ def main() -> None:
             )
         if not math.isfinite(metrics["udp_pdr_pct"]) or not 0.0 <= metrics["udp_pdr_pct"] <= 100.0:
             raise SystemExit(f"{path}: invalid UDP PDR")
+        if metrics["udp_sent"] != 2320:
+            raise SystemExit(
+                f"{path}: expected 2,320 UDP packets sent in the 5-295 s window, "
+                f"found {metrics['udp_sent']}"
+            )
         if metrics["udp_received"] <= 0:
             raise SystemExit(f"{path}: no UDP packets received")
+        if metrics["udp_received_bytes"] != metrics["udp_received"] * 512:
+            raise SystemExit(f"{path}: UDP received bytes do not match 512-byte payload accounting")
+        if not math.isfinite(metrics["avg_energy_consumed_j_per_node"]):
+            raise SystemExit(f"{path}: invalid residual-energy measurement")
         if not math.isfinite(metrics["rtt_mean_ms"]):
             raise SystemExit(f"{path}: PingApp RTT statistic is missing")
+        if algorithm != "Unsigned":
+            if metrics["pqc_sign_count"] <= 0 or metrics["pqc_verify_count"] <= 0:
+                raise SystemExit(f"{path}: signed algorithm has no signing/verification operations")
+        elif metrics["pqc_sign_count"] != 0 or metrics["pqc_verify_count"] != 0:
+            raise SystemExit(f"{path}: unsigned algorithm unexpectedly performed crypto operations")
 
         rows.append(
             {
