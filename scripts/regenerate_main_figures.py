@@ -333,6 +333,224 @@ def generate_figures(per: pd.DataFrame, overall: pd.DataFrame, output_dir: Path)
 
 
 
+
+def unsigned_config_for(scenario: str, level: object) -> str:
+    """Map shared reference conditions to their single Appendix D.2 unsigned run."""
+    value = int(level)
+    if scenario == "ScenarioA":
+        return f"Unsigned_ScenarioA_{value}"
+    if scenario == "ScenarioB":
+        return "Unsigned_ScenarioA_50" if value == 10 else f"Unsigned_ScenarioB_{value:02d}"
+    if scenario == "ScenarioC":
+        return "Unsigned_ScenarioA_50" if value == 4 else f"Unsigned_ScenarioC_{value:02d}"
+    raise SystemExit(f"Unknown scenario for unsigned mapping: {scenario}")
+
+
+def load_four_algorithm_summaries(
+    input_dir: Path, signed: pd.DataFrame
+) -> pd.DataFrame | None:
+    """Combine signed per-condition summaries with matching unsigned rows for plotting only."""
+    unsigned_path = input_dir / "unsigned_configuration_summary.csv"
+    if not unsigned_path.is_file():
+        print("Skipped Chapter Four Figures 4.8-4.14: unsigned summary CSV is not present")
+        return None
+    unsigned = pd.read_csv(unsigned_path)
+    if len(unsigned) != 11 or unsigned["config"].nunique() != 11:
+        raise SystemExit(
+            f"Four-scheme Chapter Four plots require 11 unique unsigned conditions; "
+            f"found {len(unsigned)} rows"
+        )
+    unsigned = unsigned.set_index("config")
+    additions = []
+    for scenario in ("ScenarioA", "ScenarioB", "ScenarioC"):
+        levels = sorted(
+            pd.to_numeric(
+                signed.loc[signed["scenario"] == scenario, "level"], errors="raise"
+            ).astype(int).unique().tolist()
+        )
+        for level in levels:
+            key = unsigned_config_for(scenario, level)
+            if key not in unsigned.index:
+                raise SystemExit(f"Missing unsigned reference condition for {scenario} level {level}: {key}")
+            source = unsigned.loc[key]
+            row = source.to_dict()
+            row.update({
+                "scenario": scenario,
+                "level": str(level),
+                "crypto": "Unsigned AODV",
+            })
+            additions.append(row)
+    combined = pd.concat([signed.copy(), pd.DataFrame(additions)], ignore_index=True)
+    expected = {"Unsigned AODV", *CRYPTOS}
+    if set(combined["crypto"].unique()) != expected:
+        raise SystemExit("Four-scheme plot data must contain unsigned AODV and all three signed algorithms")
+    return combined
+
+
+def plot_five_panel_comparison(
+    combined: pd.DataFrame,
+    output_dir: Path,
+    scenario: str,
+    x_values: list[int],
+    x_label: str,
+    title: str,
+    filename: str,
+) -> None:
+    """Rebuild the five network-performance panels used in Figures 4.8 and 4.9."""
+    algorithm_order = ["Unsigned AODV", *CRYPTOS]
+    colors = {
+        "Unsigned AODV": "#1f77b4",
+        "ECDSA": "#ff7f0e",
+        "ML-DSA-44": "#2ca02c",
+        "ML-DSA-65": "#d62728",
+    }
+    markers = {"Unsigned AODV": "o", "ECDSA": "s", "ML-DSA-44": "^", "ML-DSA-65": "D"}
+    metric_specs = [
+        ("PDR_pct", "Packet Delivery Ratio (%)"),
+        ("rtt_mean_ms", "Mean Round-Trip Time (ms)"),
+        ("throughput_bps", "Throughput (bps)"),
+        ("routing_overhead_ratio", "Routing Overhead Ratio"),
+        ("avg_energy_consumed", "Mean Energy (J/node)"),
+    ]
+    subset = combined[combined["scenario"] == scenario].copy()
+    subset["x"] = pd.to_numeric(subset["level"], errors="raise").astype(int)
+    if sorted(subset["x"].unique().tolist()) != sorted(x_values):
+        raise SystemExit(
+            f"{scenario}: {filename} expected x values {x_values}; "
+            f"found {sorted(subset['x'].unique().tolist())}"
+        )
+
+    fig, axes = plt.subplots(2, 3, figsize=(12, 7))
+    axes_flat = axes.ravel()
+    for ax, (metric, panel_title) in zip(axes_flat[:5], metric_specs):
+        for algorithm in algorithm_order:
+            group = subset[subset["crypto"] == algorithm].sort_values("x")
+            if len(group) != len(x_values):
+                raise SystemExit(
+                    f"{filename}: expected {len(x_values)} rows for {algorithm}, "
+                    f"found {len(group)}"
+                )
+            y = group[f"{metric}_mean"].to_numpy(float)
+            low = group[f"{metric}_lo"].to_numpy(float)
+            high = group[f"{metric}_hi"].to_numpy(float)
+            if not (np.isfinite(y).all() and np.isfinite(low).all() and np.isfinite(high).all()):
+                raise SystemExit(f"{filename}: non-finite {metric} values for {algorithm}")
+            ax.errorbar(
+                group["x"].to_numpy(int),
+                y,
+                yerr=np.vstack([y - low, high - y]),
+                marker=markers[algorithm],
+                color=colors[algorithm],
+                label=algorithm,
+                linewidth=1.6,
+                markersize=5,
+                capsize=3,
+            )
+        ax.set_title(panel_title, fontsize=9)
+        ax.set_xlabel(x_label, fontsize=8)
+        ax.grid(True, alpha=0.25)
+    axes_flat[5].axis("off")
+    handles, labels = axes_flat[0].get_legend_handles_labels()
+    axes_flat[5].legend(
+        handles, labels, title="AODV Routing Scheme",
+        loc="center", fontsize=9, title_fontsize=9,
+    )
+    fig.suptitle(title, fontsize=12)
+    fig.tight_layout(rect=(0, 0, 1, 0.95))
+    output_dir.mkdir(parents=True, exist_ok=True)
+    fig.savefig(output_dir / filename, dpi=200)
+    plt.close(fig)
+    print(f"Wrote {filename}")
+
+
+def plot_mobility_metric(
+    combined: pd.DataFrame,
+    output_dir: Path,
+    metric: str,
+    y_label: str,
+    title: str,
+    filename: str,
+) -> None:
+    """Rebuild one four-scheme mobility figure with 95% confidence intervals."""
+    algorithm_order = ["Unsigned AODV", *CRYPTOS]
+    colors = {
+        "Unsigned AODV": "#1f77b4",
+        "ECDSA": "#ff7f0e",
+        "ML-DSA-44": "#2ca02c",
+        "ML-DSA-65": "#d62728",
+    }
+    markers = {"Unsigned AODV": "o", "ECDSA": "s", "ML-DSA-44": "^", "ML-DSA-65": "D"}
+    subset = combined[combined["scenario"] == "ScenarioB"].copy()
+    subset["x"] = pd.to_numeric(subset["level"], errors="raise").astype(int)
+    expected_x = [0, 5, 10, 15, 20]
+    if sorted(subset["x"].unique().tolist()) != expected_x:
+        raise SystemExit(f"{filename}: expected mobility levels {expected_x}")
+    fig, ax = plt.subplots(figsize=(7.5, 4.5))
+    for algorithm in algorithm_order:
+        group = subset[subset["crypto"] == algorithm].sort_values("x")
+        if len(group) != 5:
+            raise SystemExit(f"{filename}: expected five mobility rows for {algorithm}")
+        y = group[f"{metric}_mean"].to_numpy(float)
+        low = group[f"{metric}_lo"].to_numpy(float)
+        high = group[f"{metric}_hi"].to_numpy(float)
+        if not (np.isfinite(y).all() and np.isfinite(low).all() and np.isfinite(high).all()):
+            raise SystemExit(f"{filename}: non-finite values for {algorithm}")
+        ax.errorbar(
+            group["x"].to_numpy(int), y,
+            yerr=np.vstack([y - low, high - y]),
+            marker=markers[algorithm], color=colors[algorithm],
+            label=algorithm, linewidth=1.8, markersize=6, capsize=4,
+        )
+    ax.set_xlabel("Node Mobility Speed (m/s)")
+    ax.set_ylabel(y_label)
+    ax.set_title(title)
+    ax.legend(title="AODV configuration", fontsize=8)
+    ax.grid(True, alpha=0.3)
+    fig.tight_layout()
+    output_dir.mkdir(parents=True, exist_ok=True)
+    fig.savefig(output_dir / filename, dpi=200)
+    plt.close(fig)
+    print(f"Wrote {filename}")
+
+
+def generate_chapter_network_figures(
+    input_dir: Path, signed: pd.DataFrame, output_dir: Path
+) -> None:
+    """Generate Chapter Four Figures 4.8-4.14 using separate signed/unsigned CIs."""
+    combined = load_four_algorithm_summaries(input_dir, signed)
+    if combined is None:
+        return
+    plot_five_panel_comparison(
+        combined, output_dir, "ScenarioA", [25, 50, 75, 100],
+        "Number of Nodes",
+        "Scenario A: Network Performance Metrics Across Node Density (25–100 Nodes)",
+        "fig4_8_node_density_comparison.png",
+    )
+    # The thesis chapter calls this Scenario B (Traffic); the methodology INI
+    # calls the traffic family Scenario C. Preserve the chapter title and use
+    # the ScenarioC source rows rather than renaming the experimental matrix.
+    plot_five_panel_comparison(
+        combined, output_dir, "ScenarioC", [1, 2, 4, 8],
+        "Offered Traffic Load (packets/s)",
+        "Scenario B: Network Performance Metrics Across Traffic Load (1–8 packets/s)",
+        "fig4_9_traffic_variation_comparison.png",
+    )
+    mobility_specs = [
+        ("avg_energy_consumed", "Average Energy Consumption (J/node)",
+         "Average Energy Consumption under Mobility", "fig4_10_energy_vs_mobility.png"),
+        ("PDR_pct", "Packet Delivery Ratio (%)",
+         "Packet Delivery Ratio under Mobility", "fig4_11_pdr_vs_mobility.png"),
+        ("routing_overhead_ratio", "Routing Overhead Ratio",
+         "Routing Overhead under Mobility", "fig4_12_routing_overhead_vs_mobility.png"),
+        ("rtt_mean_ms", "Mean Round-Trip Time (ms)",
+         "Mean Round-Trip Time under Mobility", "fig4_13_rtt_vs_mobility.png"),
+        ("throughput_bps", "Throughput (bps)",
+         "Throughput under Mobility", "fig4_14_throughput_vs_mobility.png"),
+    ]
+    for spec in mobility_specs:
+        plot_mobility_metric(combined, output_dir, *spec)
+
+
 def generate_high_bandwidth_figure(input_dir: Path, output_dir: Path) -> None:
     """Rebuild Chapter Four Figure 4.15 from the separate fresh 50 Mbps dataset."""
     summary_path = (
@@ -461,8 +679,9 @@ def generate_verifier_figure(input_dir: Path, output_dir: Path) -> None:
     print("Wrote fig4_16_tamper_resistance.png")
 
 
-def generate_supplementary_figures(input_dir: Path, output_dir: Path) -> None:
+def generate_supplementary_figures(input_dir: Path, signed: pd.DataFrame, output_dir: Path) -> None:
     """Generate data-driven Chapter Four figures not included in Appendix C.3."""
+    generate_chapter_network_figures(input_dir, signed, output_dir)
     generate_high_bandwidth_figure(input_dir, output_dir)
     generate_verifier_figure(input_dir, output_dir)
 
@@ -480,7 +699,7 @@ def main() -> None:
     per, overall, tests = load_inputs(input_dir)
     export_appendix_tables(per, overall, tests, input_dir)
     generate_figures(per, overall, output_dir)
-    generate_supplementary_figures(input_dir, output_dir)
+    generate_supplementary_figures(input_dir, per, output_dir)
     print(f"Generated the 11 Appendix C.3 figures and available data-driven supplementary figures in {output_dir}")
     print(f"Generated Appendix C.3 tables in {input_dir}")
 

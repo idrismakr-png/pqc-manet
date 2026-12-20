@@ -31,6 +31,8 @@ Never pool the 12 high-bandwidth simulations into the 390-run main statistical d
 ## Chapter Four figure regeneration boundaries
 
 - Appendix C.3's `regenerate_all.py` defines 11 figures. The repository reproduces those filenames and plot definitions from the fresh 390-run data; its `fig4_18_tradeoff_pdr.png` and `fig4_19_pareto_pdr_delay.png` filenames coexist with different Figure 4.18 and 4.19 captions in the List of Figures. This is a manuscript-internal numbering conflict; the Appendix C.3 filenames are retained rather than silently renumbered.
+- Chapter Four Figures 4.8 and 4.9 are regenerated as five-panel, four-scheme comparisons. Figure 4.9's chapter text calls the traffic plot “Scenario B”, while the INI and methods matrix place traffic under Scenario C; the plot retains the chapter title and maps to the Scenario C traffic configurations.
+- Chapter Four Figures 4.10-4.14 are regenerated from the five mobility levels using the separate signed and unsigned 95% confidence-interval summaries. The unsigned 10 m/s mobility and 4 packet/s traffic reference is mapped to the one unique ScenarioA_50 baseline row, not counted as an extra unsigned simulation.
 - Chapter Four Figure 4.15 is regenerated separately from the 50 Mbps summary CSV (four configurations, three repetitions) and keeps its five metrics out of the main 390-run data.
 - Chapter Four Figure 4.16 is regenerated from the genuine-verifier and synthetic-control Appendix E result CSVs (24 cases each).
 - Figure 4.17 is not automatically recreated: the text specifies the 1,210-byte checked-prefix boundary and says eight tamper positions lie at or beyond it, but it does not enumerate all eight plotted x-coordinates. The plotted points are therefore not guessed.

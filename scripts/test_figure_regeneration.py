@@ -87,6 +87,27 @@ class FigureRegenerationTests(unittest.TestCase):
             self.assertEqual(len(pd.read_csv(analysis_dir / "table_overall.csv")), 3)
             self.assertEqual(len(pd.read_csv(analysis_dir / "table_ttests.csv")), 21)
 
+            # Eleven Appendix D.2 unsigned baseline conditions; common B10/C04
+            # observations reuse the single ScenarioA_50 physical condition.
+            unsigned_specs = [
+                ("ScenarioA", "25"), ("ScenarioA", "50"), ("ScenarioA", "75"), ("ScenarioA", "100"),
+                ("ScenarioB", "00"), ("ScenarioB", "05"), ("ScenarioB", "15"), ("ScenarioB", "20"),
+                ("ScenarioC", "01"), ("ScenarioC", "02"), ("ScenarioC", "08"),
+            ]
+            unsigned_rows = []
+            for scenario, level in unsigned_specs:
+                row = {"config": f"Unsigned_{scenario}_{level}", "scenario": scenario, "level": level, "n": 10}
+                for metric in METRICS[:5]:
+                    mean = base[metric]
+                    row[f"{metric}_mean"] = mean
+                    row[f"{metric}_sd"] = 0.25
+                    row[f"{metric}_lo"] = mean - 0.1
+                    row[f"{metric}_hi"] = mean + 0.1
+                unsigned_rows.append(row)
+            pd.DataFrame(unsigned_rows).to_csv(
+                analysis_dir / "unsigned_configuration_summary.csv", index=False
+            )
+
             # Chapter Four Figure 4.15 uses its separate four-algorithm, 3-repetition data.
             highbw_dir = results_root / "high_bandwidth_50mbps" / "analysis"
             highbw_dir.mkdir(parents=True)
@@ -119,7 +140,7 @@ class FigureRegenerationTests(unittest.TestCase):
 
             output = root / "figures"
             generate_figures(loaded_per, loaded_overall, output)
-            generate_supplementary_figures(analysis_dir, output)
+            generate_supplementary_figures(analysis_dir, loaded_per, output)
             expected = {
                 "fig1_pdr_vs_density.png", "fig2_pdr_vs_mobility.png",
                 "fig3_pdr_vs_traffic.png", "fig4_delay_vs_density.png",
@@ -128,6 +149,10 @@ class FigureRegenerationTests(unittest.TestCase):
                 "fig4_18_tradeoff_pdr.png", "fig4_19_pareto_pdr_delay.png",
                 "fig4_20_multi_metric_tradeoff.png", "fig4_15_high_bandwidth_comparison.png",
                 "fig4_16_tamper_resistance.png",
+                "fig4_8_node_density_comparison.png", "fig4_9_traffic_variation_comparison.png",
+                "fig4_10_energy_vs_mobility.png", "fig4_11_pdr_vs_mobility.png",
+                "fig4_12_routing_overhead_vs_mobility.png", "fig4_13_rtt_vs_mobility.png",
+                "fig4_14_throughput_vs_mobility.png",
             }
             self.assertEqual({p.name for p in output.glob("*.png")}, expected)
             self.assertTrue(all((output / name).stat().st_size > 0 for name in expected))
