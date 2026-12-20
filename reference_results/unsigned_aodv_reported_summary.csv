@@ -1,0 +1,12 @@
+condition,baseline_config,PDR_pct,mean_rtt_ms,throughput_bps,energy_j_per_node,routing_overhead_ratio,source
+25_nodes,Unsigned_ScenarioA_25,56.80,701.02,1011.88,1.1924,5.3465,December_2026_Dissertation_Appendix_D2
+50_nodes,Unsigned_ScenarioA_50,68.62,483.87,1222.44,1.1946,12.9465,December_2026_Dissertation_Appendix_D2
+75_nodes,Unsigned_ScenarioA_75,62.93,875.27,1121.19,1.2060,32.5131,December_2026_Dissertation_Appendix_D2
+100_nodes,Unsigned_ScenarioA_100,58.98,1037.46,1050.71,1.2156,58.3896,December_2026_Dissertation_Appendix_D2
+0_mps,Unsigned_ScenarioB_00,99.34,28.37,1769.75,1.1086,0.2854,December_2026_Dissertation_Appendix_D2
+5_mps,Unsigned_ScenarioB_05,72.24,585.71,1286.95,1.1936,14.8740,December_2026_Dissertation_Appendix_D2
+15_mps,Unsigned_ScenarioB_15,60.10,608.95,1070.72,1.2097,17.9009,December_2026_Dissertation_Appendix_D2
+20_mps,Unsigned_ScenarioB_20,60.33,645.30,1074.75,1.2032,17.9645,December_2026_Dissertation_Appendix_D2
+1_packet_s,Unsigned_ScenarioC_01,72.14,423.92,322.11,1.1771,22.2380,December_2026_Dissertation_Appendix_D2
+2_packets_s,Unsigned_ScenarioC_02,68.11,493.42,607.19,1.1919,18.2221,December_2026_Dissertation_Appendix_D2
+8_packets_s,Unsigned_ScenarioC_08,60.53,1072.50,2155.78,1.2084,14.0137,December_2026_Dissertation_Appendix_D2

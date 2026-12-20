@@ -1,93 +1,122 @@
-#include <openssl/objects.h>
 #include "ECDSAScheme.h"
-#include <openssl/sha.h>
-#include <stdexcept>
+#include <openssl/core_names.h>
+#include <openssl/objects.h>
+#include <openssl/params.h>
 #include <chrono>
+#include <stdexcept>
+#include <memory>
+#include <algorithm>
 
-ECDSAScheme::ECDSAScheme(int curveNid)
-    : key_(nullptr), curveNid_(curveNid), lastSignUs_(0.0), lastVerifyUs_(0.0)
+namespace {
+struct PKeyCtxDeleter { void operator()(EVP_PKEY_CTX *p) const { EVP_PKEY_CTX_free(p); } };
+struct MdCtxDeleter { void operator()(EVP_MD_CTX *p) const { EVP_MD_CTX_free(p); } };
+using PKeyCtxPtr = std::unique_ptr<EVP_PKEY_CTX, PKeyCtxDeleter>;
+using MdCtxPtr = std::unique_ptr<EVP_MD_CTX, MdCtxDeleter>;
+
+EVP_PKEY *buildEcPublicKey(const std::string& group, const std::vector<uint8_t>& bytes)
 {
-    key_ = EC_KEY_new_by_curve_name(curveNid_);
-    if (!key_) throw std::runtime_error("ECDSAScheme: failed to create EC_KEY");
+    if (bytes.empty()) return nullptr;
+    PKeyCtxPtr ctx(EVP_PKEY_CTX_new_from_name(nullptr, "EC", nullptr));
+    if (!ctx || EVP_PKEY_fromdata_init(ctx.get()) <= 0)
+        return nullptr;
+    char groupName[32] = {};
+    if (group.size() >= sizeof(groupName)) return nullptr;
+    std::copy(group.begin(), group.end(), groupName);
+    OSSL_PARAM params[] = {
+        OSSL_PARAM_construct_utf8_string(OSSL_PKEY_PARAM_GROUP_NAME, groupName, 0),
+        OSSL_PARAM_construct_octet_string(OSSL_PKEY_PARAM_PUB_KEY,
+                                          const_cast<uint8_t *>(bytes.data()), bytes.size()),
+        OSSL_PARAM_construct_end()
+    };
+    EVP_PKEY *key = nullptr;
+    if (EVP_PKEY_fromdata(ctx.get(), &key, EVP_PKEY_PUBLIC_KEY, params) <= 0) {
+        if (key) EVP_PKEY_free(key);
+        return nullptr;
+    }
+    return key;
+}
+}
+
+ECDSAScheme::ECDSAScheme(int curveNid) : curveNid_(curveNid)
+{
     const char *shortName = OBJ_nid2sn(curveNid_);
-    curveName_ = shortName ? shortName : "unknown";
+    if (!shortName)
+        throw std::runtime_error("ECDSAScheme: unknown EC curve NID");
+    curveName_ = shortName;
 }
-
-ECDSAScheme::~ECDSAScheme() {
-    if (key_) EC_KEY_free(key_);
-}
-
+ECDSAScheme::~ECDSAScheme() { if (key_) EVP_PKEY_free(key_); }
 std::string ECDSAScheme::name() const { return "ECDSA-" + curveName_; }
 
-std::vector<uint8_t> ECDSAScheme::generateKeyPair() {
-    if (!EC_KEY_generate_key(key_))
-        throw std::runtime_error("ECDSAScheme: key generation failed");
-    const EC_GROUP *group = EC_KEY_get0_group(key_);
-    const EC_POINT *pub = EC_KEY_get0_public_key(key_);
-    size_t pubLen = EC_POINT_point2oct(group, pub, POINT_CONVERSION_UNCOMPRESSED,
-                                       nullptr, 0, nullptr);
-    if (!pubLen) throw std::runtime_error("ECDSAScheme: public-key size failed");
-    publicKeyBytes_.resize(pubLen);
-    if (!EC_POINT_point2oct(group, pub, POINT_CONVERSION_UNCOMPRESSED,
-                            publicKeyBytes_.data(), pubLen, nullptr))
-        throw std::runtime_error("ECDSAScheme: public-key serialization failed");
+std::vector<uint8_t> ECDSAScheme::generateKeyPair()
+{
+    PKeyCtxPtr ctx(EVP_PKEY_CTX_new_from_name(nullptr, "EC", nullptr));
+    if (!ctx || EVP_PKEY_keygen_init(ctx.get()) <= 0)
+        throw std::runtime_error("ECDSAScheme: EVP_PKEY keygen initialisation failed");
+    char groupName[32] = {};
+    if (curveName_.size() >= sizeof(groupName))
+        throw std::runtime_error("ECDSAScheme: EC curve name too long");
+    std::copy(curveName_.begin(), curveName_.end(), groupName);
+    OSSL_PARAM params[] = {
+        OSSL_PARAM_construct_utf8_string(OSSL_PKEY_PARAM_GROUP_NAME, groupName, 0),
+        OSSL_PARAM_construct_end()
+    };
+    if (EVP_PKEY_CTX_set_params(ctx.get(), params) <= 0 ||
+        EVP_PKEY_generate(ctx.get(), &key_) <= 0)
+        throw std::runtime_error("ECDSAScheme: secp256k1 key generation failed");
+
+    size_t length = 0;
+    if (EVP_PKEY_get_octet_string_param(key_, OSSL_PKEY_PARAM_PUB_KEY,
+                                        nullptr, 0, &length) <= 0 || length == 0)
+        throw std::runtime_error("ECDSAScheme: cannot determine public-key size");
+    publicKeyBytes_.resize(length);
+    if (EVP_PKEY_get_octet_string_param(key_, OSSL_PKEY_PARAM_PUB_KEY,
+                                        publicKeyBytes_.data(), publicKeyBytes_.size(), &length) <= 0)
+        throw std::runtime_error("ECDSAScheme: cannot export public key");
+    publicKeyBytes_.resize(length);
     return publicKeyBytes_;
 }
-
 std::vector<uint8_t> ECDSAScheme::publicKey() const { return publicKeyBytes_; }
 
-std::vector<uint8_t> ECDSAScheme::sign(const std::vector<uint8_t>& message) {
-    unsigned char hash[SHA256_DIGEST_LENGTH];
-    SHA256(message.data(), message.size(), hash);
+std::vector<uint8_t> ECDSAScheme::sign(const std::vector<uint8_t>& message)
+{
+    if (!key_) throw std::runtime_error("ECDSAScheme: key pair has not been generated");
+    MdCtxPtr ctx(EVP_MD_CTX_new());
+    if (!ctx) throw std::runtime_error("ECDSAScheme: EVP_MD_CTX_new failed");
+    size_t sigLength = 0;
+    if (EVP_DigestSignInit(ctx.get(), nullptr, EVP_sha256(), nullptr, key_) <= 0 ||
+        EVP_DigestSign(ctx.get(), nullptr, &sigLength, message.data(), message.size()) <= 0)
+        throw std::runtime_error("ECDSAScheme: signature-size query failed");
+    std::vector<uint8_t> signature(sigLength);
+    // Exclude EVP context initialisation and the sizing query from operation
+    // timing; the timer covers the actual digest-and-sign call.
     auto t0 = std::chrono::high_resolution_clock::now();
-    ECDSA_SIG *sig = ECDSA_do_sign(hash, SHA256_DIGEST_LENGTH, key_);
+    if (EVP_DigestSign(ctx.get(), signature.data(), &sigLength,
+                       message.data(), message.size()) <= 0)
+        throw std::runtime_error("ECDSAScheme: signing failed");
     auto t1 = std::chrono::high_resolution_clock::now();
-    lastSignUs_ = std::chrono::duration<double, std::micro>(t1 - t0).count();
-    if (!sig) throw std::runtime_error("ECDSAScheme: signing failed");
-    unsigned char *der = nullptr;
-    int derLen = i2d_ECDSA_SIG(sig, &der);
-    if (derLen <= 0) {
-        ECDSA_SIG_free(sig);
-        throw std::runtime_error("ECDSAScheme: DER encoding failed");
-    }
-    std::vector<uint8_t> signature(der, der + derLen);
-    OPENSSL_free(der);
-    ECDSA_SIG_free(sig);
+    lastSignUs_ = std::chrono::duration<double, std::micro>(t1-t0).count();
+    signature.resize(sigLength);
     return signature;
 }
 
 bool ECDSAScheme::verify(const std::vector<uint8_t>& message,
                          const std::vector<uint8_t>& signature,
-                         const std::vector<uint8_t>& publicKey) {
+                         const std::vector<uint8_t>& publicKey)
+{
     if (signature.empty() || publicKey.empty()) return false;
-    unsigned char hash[SHA256_DIGEST_LENGTH];
-    SHA256(message.data(), message.size(), hash);
-    const unsigned char *derPtr = signature.data();
-    ECDSA_SIG *sig = d2i_ECDSA_SIG(nullptr, &derPtr, static_cast<long>(signature.size()));
-    if (!sig || derPtr != signature.data() + signature.size()) {
-        if (sig) ECDSA_SIG_free(sig);
+    std::unique_ptr<EVP_PKEY, decltype(&EVP_PKEY_free)> pub(
+        buildEcPublicKey(curveName_, publicKey), EVP_PKEY_free);
+    if (!pub) return false;
+    MdCtxPtr ctx(EVP_MD_CTX_new());
+    if (!ctx) return false;
+    if (EVP_DigestVerifyInit(ctx.get(), nullptr, EVP_sha256(), nullptr, pub.get()) <= 0)
         return false;
-    }
-    EC_KEY *pubKey = EC_KEY_new_by_curve_name(curveNid_);
-    if (!pubKey) { ECDSA_SIG_free(sig); return false; }
-    const EC_GROUP *group = EC_KEY_get0_group(pubKey);
-    EC_POINT *point = EC_POINT_new(group);
-    bool pointOk = point && EC_POINT_oct2point(group, point, publicKey.data(), publicKey.size(), nullptr) == 1;
-    if (!pointOk || EC_KEY_set_public_key(pubKey, point) != 1) {
-        if (point) EC_POINT_free(point);
-        EC_KEY_free(pubKey);
-        ECDSA_SIG_free(sig);
-        return false;
-    }
-    EC_POINT_free(point);
+    // Time the verification operation itself, not public-key/context setup.
     auto t0 = std::chrono::high_resolution_clock::now();
-    int rc = ECDSA_do_verify(hash, SHA256_DIGEST_LENGTH, sig, pubKey);
+    int rc = EVP_DigestVerify(ctx.get(), signature.data(), signature.size(),
+                              message.data(), message.size());
     auto t1 = std::chrono::high_resolution_clock::now();
-    lastVerifyUs_ = std::chrono::duration<double, std::micro>(t1 - t0).count();
-    EC_KEY_free(pubKey);
-    ECDSA_SIG_free(sig);
+    lastVerifyUs_ = std::chrono::duration<double, std::micro>(t1-t0).count();
     return rc == 1;
 }
-
 size_t ECDSAScheme::publicKeySize() const { return publicKeyBytes_.size(); }
-size_t ECDSAScheme::signatureSize() const { return 72; }

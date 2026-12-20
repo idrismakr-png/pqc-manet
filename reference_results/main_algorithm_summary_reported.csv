@@ -1,0 +1,4 @@
+algorithm,PDR_pct,rtt_mean_ms,throughput_bps,avg_energy_consumed_j_per_node,routing_overhead_ratio,mean_sign_time_us,mean_verify_time_us,source
+ECDSA,60.73,896,1054,1.233,21.76,301.04,277.00,December_2026_MPhil_dissertation_reported_summary
+ML-DSA-44,51.49,1250,880,1.629,28.34,83.91,26.47,December_2026_MPhil_dissertation_reported_summary
+ML-DSA-65,25.15,2275,429,1.577,51.19,144.72,48.11,December_2026_MPhil_dissertation_reported_summary

@@ -1,84 +1,133 @@
-# PQC-MANET experimental project: reconstructed from latest dissertation
+# PQC-MANET Research Lab
 
-This package rebuilds the research experiment files around the latest uploaded MPhil dissertation. It is a reconstructed source overlay and run/analysis toolkit; it is **not** a recovered copy of the old WSL filesystem or a complete INET source checkout.
+**Post-quantum digital signatures for secure AODV routing in mobile ad hoc networks**
 
-## Experiments included
+This repository is the research-software companion to an MPhil project on an energy-aware post-quantum digital-signature framework for secure routing in Mobile Ad Hoc Networks (MANETs). It brings together the reconstructed INET/AODV integration, cryptographic wrappers, simulation configurations, analysis utilities, security-test programs and a pinned build environment.
 
-| Dataset | Configurations | Repetitions | Runs | Output area |
-|---|---:|---:|---:|---|
-| Main authenticated AODV (2 Mbps) | 39 | 10 | 390 | `results/main_authenticated/raw/` |
-| Unsigned AODV baseline | 11 | 10 | 110 | `results/unsigned_aodv/raw/` |
-| Supplementary high-bandwidth (50 Mbps) | 4 | 3 | 12 | `results/high_bandwidth_50mbps/raw/` |
-| ML-DSA-44 integrity suite | 24 cases | standalone | — | `docs/appendix_E1_test_experiment_a.cpp` |
-| Synthetic negative control | 24 cases | standalone | — | `docs/appendix_E2_test_synthetic_control.cpp` |
+It is intended to let a research supervisor or technical reviewer inspect the implementation approach and supporting engineering work. It is not a replacement for, or amendment to, the MPhil manuscript already submitted for external examination.
 
-The high-bandwidth experiment stays separate from the main 390-run analysis.
+## Research objective and scope
 
-## Target software
+The laboratory investigates the integration and evaluation of digital signatures in AODV routing-control traffic, comparing a classical ECDSA baseline with post-quantum ML-DSA schemes.
 
+| Scheme | Repository configuration label | Role |
+|---|---|---|
+| ECDSA over secp256k1 | ECDSA | Classical comparison baseline |
+| ML-DSA-44 | Dilithium2 | Post-quantum signature option |
+| ML-DSA-65 | Dilithium3 | Higher-security post-quantum signature option |
+
+The implementation adds signature-related packet fields and extends INET's AODV packet serialization. RREQ, RREP and RERR messages are signed on transmission. The documented receiver-side verification covers RREQ and RREP; incoming RERR verification is not implemented in this research scope.
+
+The evaluation code is organised around packet-delivery ratio, end-to-end delay, throughput, routing overhead and cryptographic energy cost. The supplementary 50 Mbps experiment is kept separate from the main 2 Mbps analysis.
+
+## Implementation architecture
+
+```text
+OMNeT++ 6.3.0 + INET 4.6.0
+             |
+       AODV routing
+             |
+  AODV packet serializer
+             |
+   Signature-scheme API
+       /          \
+   OpenSSL       liboqs
+   ECDSA       ML-DSA-44/65
+             |
+     Scalar/log outputs
+             |
+   Python extraction and
+   statistical/figure tools
+```
+
+The INET integration is delivered as a version-specific source overlay under `patches/inet_overlay/`. The overlay is applied to a clean INET 4.6.0 source tree by the provisioning scripts. It is a reconstruction against the official INET release, not a claim to have recovered the exact byte-for-byte contents of the lost local WSL working tree.
+
+## Verified build, smoke tests and full campaign
+
+The pinned CI build and representative smoke-test workflow completed successfully on 20 December 2026. It provisioned and compiled the OMNeT++/INET environment, checked the cryptographic wrappers, ran the Appendix E verifier tests and completed representative signed, unsigned and high-bandwidth AODV simulations.
+
+[View successful GitHub Actions build and smoke-test run](https://github.com/idrismakr-png/pqc-manet/actions/runs/50656557719)
+
+The subsequent full-campaign workflow also completed successfully on 20 December 2026:
+
+[View successful full 512-run campaign and result artifact](https://github.com/idrismakr-png/pqc-manet/actions/runs/50665349453)
+
+The campaign's output-audit script checked the expected scalar and log files for 390 authenticated, 110 unsigned and 12 supplementary high-bandwidth simulations. It also checked for empty outputs, abnormal log endings and simulation errors. The workflow then regenerated the analysis outputs and figures and uploaded the results archive.
+
+The uploaded artifact, `pqc-manet-full-thesis-reproduction`, is approximately 205 MB and is scheduled to expire on 20 March 2027. Open the Actions run above and use its **Artifacts** section to download it. The campaign ran against source revision `72844b0a737364ecff7fb04e0db66cfb4c12b011`; subsequent changes to this branch are documentation and workflow housekeeping.
+
+**Academic boundary:** this repository run is a separate reconstruction and validation record. It does not amend the MPhil manuscript already submitted for external examination, and its outputs must not be silently substituted for the results reported in that manuscript. The RREQ forwarding re-authentication behaviour and its security-model implications are documented in the integration guide and reconstruction notes.
+
+See [Validation status](docs/VALIDATION_STATUS.md) for the evidence, exact source revision and limitations.
+
+## Build the research environment
+
+Pinned environment:
+
+- Ubuntu 24.04 LTS
 - OMNeT++ 6.3.0
 - INET Framework 4.6.0
-- liboqs (documented environment: 0.11.0)
-- OpenSSL (documented environment: 3.0.13)
-- C++ compiler compatible with the selected OMNeT++ toolchain
+- liboqs 0.11.0
+- OpenSSL 3.0.13
+- Python 3.12 for analysis utilities
 
-This archive does not bundle OMNeT++ or INET. Place an INET 4.6.0 checkout in `./inet` or set `INET_ROOT`, and make sure the AODV network example is built with the additional wrapper and packet modifications described in `patches/INET_AODV_INTEGRATION_GUIDE.md`.
-
-## Quick validation
+On a clean Ubuntu 24.04 WSL2 environment or a GitHub Codespace using the supplied devcontainer:
 
 ```bash
+bash scripts/provision_ubuntu_24_04.sh
+source scripts/activate_lab.sh
+bash scripts/check_environment.sh
 python3 scripts/validate_project.py
-python3 -m pip install -r requirements-analysis.txt
-python3 -m py_compile scripts/*.py
 ```
 
-## Run experiments
-
-Set `OMNETPP_ROOT` to the OMNeT++ 6.3.0 installation (default `$HOME/omnetpp-6.3.0`) and `INET_ROOT` to the INET 4.6.0 project directory (default `./inet`). The INET AODV executable must already be built.
+Run the representative smoke suite:
 
 ```bash
-# Run all 390 authenticated repetitions
-bash scripts/run_main_authenticated.sh
-
-# Run one configuration / repetition for a quick smoke test
-bash scripts/run_main_authenticated.sh ScenarioA_50_ECDSA 1
-
-# Run the 110-run unsigned baseline (check the provisional traffic levels first)
-bash scripts/run_unsigned_aodv.sh
-
-# Run the separate 12-run 50 Mbps experiment
-bash scripts/run_high_bandwidth_50mbps.sh
+bash scripts/run_aodv_smoke.sh
 ```
 
-Each repetition is written to a separate `.sca` file. Existing non-empty `.sca` outputs are skipped so interrupted batches can be resumed. Simulation logs are saved beside the scalar file.
+The smoke suite is the appropriate first check when setting up or reviewing the laboratory. It is separate from the longer full-campaign runner.
 
-## Analyse
+## Repository guide
+
+| Path | Purpose |
+|---|---|
+| `src/` | Cryptographic scheme interfaces and supporting source components |
+| `patches/inet_overlay/` | INET 4.6.0 AODV and packet-serialization overlay |
+| `simulations/` | Network definitions and experiment configurations |
+| `environment/` and `.devcontainer/` | Pinned toolchain and development-environment definitions |
+| `scripts/` | Provisioning, smoke runs, optional campaign execution, extraction and analysis |
+| `tests/` | Parser and analysis regression tests |
+| `reference_results/` | Dissertation-reported reference summaries, retained for comparison—not raw new simulation output |
+| `docs/` | Setup, reconstruction assumptions, validation status and research notes |
+
+Technical documents:
+
+- [Reconstruction notes and documented assumptions](docs/RECONSTRUCTION_NOTES.md)
+- [INET AODV integration guide](patches/INET_AODV_INTEGRATION_GUIDE.md)
+- [Environment setup](docs/ENVIRONMENT_SETUP.md)
+- [Validation status and CI evidence](docs/VALIDATION_STATUS.md)
+
+## Research and implementation boundaries
+
+- The public key is carried with a signed packet, but this project does not implement a certificate authority or a PKI trust-binding mechanism. Verification against the supplied key is not proof of a certified sender identity.
+- Incoming RREQ and RREP verification is implemented; incoming RERR verification remains outside the documented scope.
+- The cryptographic-energy estimate uses the stated 100 mW CPU-power assumption.
+- The RREQ forwarding path handles a change to the authenticated destination-sequence field by re-authenticating the modified forwarding copy. This reconstruction-specific behaviour and its difference from the submitted manuscript's described security model are documented in the integration guide and reconstruction notes.
+- The INET overlay is reconstructed from the available research specification and official INET source; it is not represented as a recovered original local patch.
+
+These boundaries matter when interpreting the code and relating this reconstructed lab to the already-submitted manuscript.
+
+## Optional full experiment pipeline
+
+The repository retains the configuration matrix and scripts for the 390 authenticated, 110 unsigned and 12 supplementary high-bandwidth runs (512 network simulations in total). The full runner is:
 
 ```bash
-python3 scripts/extract_simulation_metrics.py \
-  --input results/main_authenticated/raw \
-  --output results/analysis/main_per_repetition.csv
-
-python3 scripts/aggregate_main.py \
-  --input results/analysis/main_per_repetition.csv \
-  --output-dir results/analysis
-
-python3 scripts/analyze_high_bandwidth.py
+bash scripts/run_full_thesis_experiment.sh
 ```
 
-The parser reports missing metrics as NaN/blank instead of assuming zero. Throughput uses the dissertation's PingApp 56-byte payload and 300-second simulation duration. It is therefore the PingApp-derived throughput measure, not the combined Ping+UDP throughput reported for the supplementary multi-traffic experiment. The published high-bandwidth aggregate results are kept separately under `reference_results/`.
+This is a separate, long-running research workflow—not a requirement for inspecting the source tree or reviewing the completed build/smoke evidence. Its outputs must be treated as a separate execution record and not as a change to the submitted manuscript.
 
-## C++ wrapper files
+## Academic use
 
-`src/` contains the common interface, liboqs ML-DSA wrapper (44 and 65), and OpenSSL ECDSA-secp256k1 wrapper. These files are a source reconstruction from Appendix A declarations and the archived WSL terminal output. They need to be integrated into the INET AODV build target as described in `patches/INET_AODV_INTEGRATION_GUIDE.md`.
-
-## Reconstruction limitations
-
-Read `docs/RECONSTRUCTION_NOTES.md` before running the unsigned baseline or claiming an exact reproduction. The final dissertation does not contain a full copy of the modified INET source tree. In particular, the exact two traffic conditions for the unsigned 11-condition design are not unambiguously stated; the two traffic entries in `unsigned_aodv.ini` are explicitly provisional. No result data have been invented or included.
-
-
-## Laboratory environment
-
-The exact-version Ubuntu 24.04 provisioning workflow is documented in [`docs/ENVIRONMENT_SETUP.md`](docs/ENVIRONMENT_SETUP.md). Run `bash scripts/provision_ubuntu_24_04.sh` inside a clean Ubuntu 24.04 WSL2 distribution, or create a GitHub Codespace using `.devcontainer/devcontainer.json`. The installer pins OMNeT++ 6.3.0, INET 4.6.0, liboqs 0.11.0 and OpenSSL 3.0.13 to match the latest dissertation.
-
-The GitHub Actions workflow validates the reconstructed files; it does not run the full simulation campaign. The upstream INET tree still needs the research-specific AODV and energy-storage modifications integrated from the supplied excerpts before the simulation runners can be used.
+This repository is provided as a technical research-lab reference showing the implementation structure, pinned environment, validation approach and documented limitations associated with the MPhil work. For questions about the manuscript's reported results, use the submitted dissertation as the authoritative examination document and distinguish its reported results from any independently generated repository outputs.

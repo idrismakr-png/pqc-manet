@@ -29,6 +29,8 @@ cp -f "$OVERLAY/src/inet/routing/aodv/Aodv.cc" "$INET_ROOT/src/inet/routing/aodv
 cp -f "$OVERLAY/src/inet/routing/aodv/Aodv.h" "$INET_ROOT/src/inet/routing/aodv/Aodv.h"
 cp -f "$OVERLAY/src/inet/routing/aodv/Aodv.ned" "$INET_ROOT/src/inet/routing/aodv/Aodv.ned"
 cp -f "$OVERLAY/src/inet/routing/aodv/AodvControlPackets.msg" "$INET_ROOT/src/inet/routing/aodv/AodvControlPackets.msg"
+cp -f "$OVERLAY/src/inet/routing/aodv/AodvControlPacketsSerializer.cc" "$INET_ROOT/src/inet/routing/aodv/AodvControlPacketsSerializer.cc"
+cp -f "$OVERLAY/src/inet/routing/aodv/AodvControlPacketsSerializer.h" "$INET_ROOT/src/inet/routing/aodv/AodvControlPacketsSerializer.h"
 cp -f "$OVERLAY/src/inet/power/storage/SimpleEpEnergyStorage.h" "$INET_ROOT/src/inet/power/storage/SimpleEpEnergyStorage.h"
 cp -f "$OVERLAY/src/inet/power/storage/SimpleEpEnergyStorage.cc" "$INET_ROOT/src/inet/power/storage/SimpleEpEnergyStorage.cc"
 
@@ -50,13 +52,22 @@ OPENSSL_LIBDIR="$OPENSSL_ROOT_DIR/lib"
 [[ -d "$OPENSSL_LIBDIR" ]] || { echo "OpenSSL library directory is missing." >&2; exit 2; }
 
 # Feed custom headers/libraries into INET's opp_makemake invocation.
-export EXTRA_MAKEMAKE_OPTIONS="-I$OQS_ROOT/include -I$OPENSSL_ROOT_DIR/include -L$OQS_LIBDIR -loqs -L$OPENSSL_LIBDIR -lcrypto -Wl,-rpath,$OQS_LIBDIR -Wl,-rpath,$OPENSSL_LIBDIR"
+# opp_makemake accepts -I/-L/-l directly but rejects raw -Wl options.
+# Runtime shared-library locations are supplied by scripts/activate_lab.sh.
+export EXTRA_MAKEMAKE_OPTIONS="-I$OQS_ROOT/include -I$OPENSSL_ROOT_DIR/include -L$OQS_LIBDIR -loqs -L$OPENSSL_LIBDIR -lcrypto"
+# OMNeT++'s setenv references optional shell variables (e.g. IN_NIX_SHELL).
+# Temporarily disable nounset while sourcing the upstream environment.
+set +u
 # shellcheck disable=SC1090
 source "$OMNETPP_ROOT/setenv" -q
-# shellcheck disable=SC1090
-source "$INET_ROOT/setenv" -q
+set -u
+# INET's setenv refuses to run before bin/inet exists, so do not source it
+# until after the first successful build.
 cd "$INET_ROOT"
-make cleanall
+# A clean clone has no generated objects. On cached runners, retain existing
+# objects and let make rebuild only sources whose timestamps changed after the
+# dissertation overlay was copied into the INET tree. This preserves the exact
+# source/flags while avoiding a complete multi-thousand-file rebuild per run.
 make makefiles
 make MODE=release -j"$JOBS"
 
