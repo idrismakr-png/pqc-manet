@@ -12,6 +12,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: pqc-manet-full-thesis-campaign
+  cancel-in-progress: true
+
 jobs:
   full-thesis-campaign:
     runs-on: ubuntu-24.04
@@ -22,6 +26,9 @@ jobs:
     steps:
       - name: Check out research project
         uses: actions/checkout@v4
+
+      - name: Record exact source revision
+        run: git rev-parse HEAD
 
       - name: Provision pinned simulation and cryptographic toolchain
         run: bash scripts/provision_ubuntu_24_04.sh
