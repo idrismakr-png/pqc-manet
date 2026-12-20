@@ -234,11 +234,24 @@ def main() -> None:
         for algorithm in ("ECDSA", "MLDSA44", "MLDSA65", "Unsigned")
         for rep in (1, 2, 3)
     }
-    observed = {
+    observed_keys = [
         (str(row["configuration"]).replace("HighBW50_", ""), int(row["rep"]))
         for row in rows
-    }
+    ]
+    if len(observed_keys) != len(set(observed_keys)):
+        duplicates = sorted({
+            key for key in observed_keys if observed_keys.count(key) > 1
+        })
+        raise SystemExit(f"Duplicate high-bandwidth configuration/repetition outputs: {duplicates}")
+    observed = set(observed_keys)
     missing = sorted(expected - observed)
+    unexpected = sorted(observed - expected)
+    if unexpected:
+        raise SystemExit(f"Unexpected high-bandwidth configuration/repetition outputs: {unexpected}")
+    if not args.allow_partial and len(rows) != len(expected):
+        raise SystemExit(
+            f"Expected exactly {len(expected)} unique high-bandwidth runs; found {len(rows)}"
+        )
     if not rows:
         raise SystemExit(f"No high-bandwidth .sca files found under {input_root}")
     if missing and not args.allow_partial:
