@@ -1,4 +1,12 @@
 //
+// Copyright (C) 2020 OpenSim Ltd.
+//
+// SPDX-License-Identifier: LGPL-3.0-or-later
+//
+// Modified for the PQC-MANET dissertation implementation.
+//
+
+//
 // INET Framework v4.6.0 AODV serializer with research signature extension.
 //
 
