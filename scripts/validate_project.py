@@ -203,13 +203,12 @@ for speed in (0, 5, 10, 15, 20):
     require_line(unsigned_block, '*.host[0].app[0].destAddr = "host[49](ipv4)"', unsigned_name)
     check_algorithm_children("ScenarioB", level)
 
-for rate, interval in ((1, "1s"), (2, "0.5s"), (4, "0.25s"), (8, "0.125s")):
+for rate in (1, 2, 4, 8):
     level = f"{rate:02d}"
+    expected_interval = 1.0 / rate
     main_block = config_block(main_ini, f"ScenarioC_{level}_ECDSA")
     require_line(main_block, "*.numHosts = 50", f"ScenarioC_{level}")
     require_line(main_block, "**.mobility.speed = 10 mps", f"ScenarioC_{level}")
-    require_line(main_block, f"*.host[0].app[0].sendInterval = {interval}", f"ScenarioC_{level}")
-    require_line(main_block, '*.host[0].app[0].destAddr = "host[49](ipv4)"', f"ScenarioC_{level}")
     if rate == 4:
         unsigned_name = "Unsigned_ScenarioA_50"
     else:
@@ -217,7 +216,16 @@ for rate, interval in ((1, "1s"), (2, "0.5s"), (4, "0.25s"), (8, "0.125s")):
     unsigned_block = config_block(unsigned_ini, unsigned_name)
     require_line(unsigned_block, "*.numHosts = 50", unsigned_name)
     require_line(unsigned_block, "**.mobility.speed = 10 mps", unsigned_name)
-    require_line(unsigned_block, f"*.host[0].app[0].sendInterval = {interval}", unsigned_name)
+    for label, block in ((f"ScenarioC_{level}", main_block), (unsigned_name, unsigned_block)):
+        match = re.search(
+            r'\*\.host\[0\]\.app\[0\]\.sendInterval\s*=\s*([0-9.]+)s',
+            block,
+        )
+        assert match, f"{label}: sendInterval missing"
+        assert abs(float(match.group(1)) - expected_interval) < 1e-12, (
+            f"{label}: expected {expected_interval} s ({rate} pps), found {match.group(1)} s"
+        )
+    require_line(main_block, '*.host[0].app[0].destAddr = "host[49](ipv4)"', f"ScenarioC_{level}")
     require_line(unsigned_block, '*.host[0].app[0].destAddr = "host[49](ipv4)"', unsigned_name)
     check_algorithm_children("ScenarioC", level)
 
