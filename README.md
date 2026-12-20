@@ -75,6 +75,7 @@ The full runner produces:
 - results/analysis/crypto_energy_by_repetition.csv — Appendix C.4 energy reconciliation using 100 mW CPU power.
 - results/analysis/figures/ — regenerated principal figures.
 - results/high_bandwidth_50mbps/analysis/ — 12 per-repetition rows and the supplementary four-algorithm summary.
+- results/high_bandwidth_50mbps/analysis/fresh_vs_archived_udp_pdr.csv — post-analysis comparison of the new UDP PDR means with archived reference values.
 
 For the 50 Mbps case, PDR and payload throughput are explicitly extracted from the UDP BasicApp/UdpSink flow; UDP throughput is normalised over its active 290-second interval (5–295 s), and RTT remains a PingApp measure. Routing overhead is normalised by delivered UDP packets. This dataset is labelled separately so its UDP metrics are not confused with the main 56-byte PingApp measurements.
 
