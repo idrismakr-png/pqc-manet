@@ -924,7 +924,7 @@ void Aodv::signOutgoingPacket(const Ptr<AodvControlPacket>& pkt)
     for (size_t i = 0; i < myPublicKey_.size(); ++i)
         pkt->setPublicKey(i, myPublicKey_[i]);
     pkt->setSignTimeUs(crypto_->lastSignTimeUs());
-    pkt->setChunkLength(pkt->getChunkLength() + B(signature.size() + myPublicKey_.size()));
+    pkt->setChunkLength(pkt->getChunkLength() + B(8 + signature.size() + myPublicKey_.size()));
 
     totalSignCount++;
     totalSignTimeUs += crypto_->lastSignTimeUs();
