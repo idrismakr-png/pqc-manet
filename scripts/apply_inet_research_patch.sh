@@ -64,7 +64,10 @@ set -u
 # INET's setenv refuses to run before bin/inet exists, so do not source it
 # until after the first successful build.
 cd "$INET_ROOT"
-make cleanall
+# A clean clone has no generated objects. On cached runners, retain existing
+# objects and let make rebuild only sources whose timestamps changed after the
+# dissertation overlay was copied into the INET tree. This preserves the exact
+# source/flags while avoiding a complete multi-thousand-file rebuild per run.
 make makefiles
 make MODE=release -j"$JOBS"
 
