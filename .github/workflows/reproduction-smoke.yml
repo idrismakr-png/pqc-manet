@@ -15,7 +15,7 @@ permissions:
 jobs:
   build-and-smoke:
     concurrency:
-      group: pqc-manet-build-smoke
+      group: pqc-manet-build-smoke-gcc
       cancel-in-progress: true
     runs-on: ubuntu-24.04
     timeout-minutes: 350
