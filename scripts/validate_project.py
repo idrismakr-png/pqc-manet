@@ -257,6 +257,86 @@ assert 'algorithm == "Dilithium3" || algorithm == "ML-DSA-65"' in dilithium_sour
 assert "OQS_SIG_alg_ml_dsa_44" in dilithium_source
 assert "OQS_SIG_alg_ml_dsa_65" in dilithium_source
 
+
+# Protect the actual Table 3.3 AODV authentication scope from silent drift.
+def cpp_function_body(source, signature):
+    start = source.index(signature)
+    opening = source.index("{", start)
+    depth = 0
+    for offset in range(opening, len(source)):
+        if source[offset] == "{":
+            depth += 1
+        elif source[offset] == "}":
+            depth -= 1
+            if depth == 0:
+                return source[opening : offset + 1]
+    raise AssertionError(f"Unclosed C++ function body: {signature}")
+
+aodv_source = read("patches/inet_overlay/inet/src/inet/routing/aodv/Aodv.cc")
+packet_source = read("patches/inet_overlay/inet/src/inet/routing/aodv/AodvControlPackets.msg")
+energy_source = read("patches/inet_overlay/inet/src/inet/power/storage/SimpleEpEnergyStorage.cc")
+
+serializer = cpp_function_body(
+    aodv_source,
+    "std::vector<uint8_t> Aodv::serializeAodvMessage(",
+)
+assert "pkt->getPacketType()" in serializer, "Table 3.3 packetType is not signed"
+rreq_branch = serializer.split("if (auto rreq", 1)[1].split("else if (auto rrep", 1)[0]
+rreq_fields = [
+    "rreq->getRreqId()",
+    "rreq->getOriginatorAddr()",
+    "rreq->getOriginatorSeqNum()",
+    "rreq->getDestAddr()",
+    "rreq->getDestSeqNum()",
+]
+positions = [rreq_branch.find(field) for field in rreq_fields]
+assert all(position >= 0 for position in positions) and positions == sorted(positions), (
+    "RREQ signed fields differ from Table 3.3 or are missing"
+)
+rrep_branch = serializer.split("else if (auto rrep", 1)[1].split("else if (auto rerr", 1)[0]
+rrep_fields = [
+    "rrep->getDestAddr()",
+    "rrep->getDestSeqNum()",
+    "rrep->getOriginatorAddr()",
+    "rrep->getLifeTime()",
+]
+positions = [rrep_branch.find(field) for field in rrep_fields]
+assert all(position >= 0 for position in positions) and positions == sorted(positions), (
+    "RREP signed fields differ from Table 3.3 or are missing"
+)
+rerr_branch = serializer.split("else if (auto rerr", 1)[1]
+for field in ("getUnreachableNodesArraySize()", "getUnreachableNodes(i)", "node.addr", "node.seqNum"):
+    assert field in rerr_branch, f"RERR Table 3.3 field is missing: {field}"
+for mutable_field in ("getHopCount()", "getHopLimit()", "getPrefixSize()", "getNoDeleteFlag()"):
+    assert mutable_field not in serializer, (
+        f"Per-hop or excluded AODV field unexpectedly entered the signed payload: {mutable_field}"
+    )
+
+signing = cpp_function_body(aodv_source, "void Aodv::signOutgoingPacket(")
+for token in ("case RREQ:", "case RREP:", "case RERR:", "case RREPACK:", "pkt->getSignatureArraySize() > 0"):
+    assert token in signing, f"Outgoing AODV signing scope is missing {token}"
+rrepack_case = signing.split("case RREPACK:", 1)[1].split("default:", 1)[0]
+assert "supportedForSigning = true" not in rrepack_case, "RREP-ACK must remain unsigned"
+
+rreq_handler = cpp_function_body(aodv_source, "void Aodv::handleRREQ(")
+rrep_handler = cpp_function_body(aodv_source, "void Aodv::handleRREP(")
+rerr_handler = cpp_function_body(aodv_source, "void Aodv::handleRERR(")
+assert "verifyIncomingPacket(rreq)" in rreq_handler, "Incoming RREQ verification is missing"
+assert "verifyIncomingPacket(rrep)" in rrep_handler, "Incoming RREP verification is missing"
+assert "verifyIncomingPacket" not in rerr_handler, (
+    "Incoming RERR verification is outside the dissertation's implemented scope"
+)
+assert "uint8_t signature[] @opaque;" in packet_source
+assert "uint8_t publicKey[] @opaque;" in packet_source
+assert "double signTimeUs = 0;" in packet_source
+assert "double verifyTimeUs = 0;" in packet_source
+
+assert "constexpr double PQC_CPU_POWER_W = 0.1;" in aodv_source, "CPU power must remain 100 mW"
+energy_accounting = cpp_function_body(aodv_source, "void Aodv::accountCryptoEnergy(")
+assert "PQC_CPU_POWER_W * durationUs / 1000000.0" in energy_accounting
+assert "storage->drainBy(energyJ);" in energy_accounting
+assert "void SimpleEpEnergyStorage::drainBy(double amountJoules)" in energy_source
+
 missing_exec = [
     str(path.relative_to(ROOT))
     for path in (ROOT / "scripts").glob("*.sh")
